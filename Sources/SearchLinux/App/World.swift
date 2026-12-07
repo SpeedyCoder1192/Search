@@ -32,6 +32,13 @@ final class World {
         let data = webkit_network_session_get_website_data_manager(search_session(session))
         webkit_website_data_manager_set_favicons_enabled(data, 1)
 
+        // Files coming down go to the desktop's download folder, and the
+        // panel says so (Downloads.swift).
+        on(session, "download-started", { _, download, _ in
+            guard let download else { return }
+            Downloads.shared.started(download)
+        } as WithArgument, nil)
+
         settings = p(webkit_settings_new())!
         webkit_settings_set_enable_developer_extras(search_settings(settings), 1)
         webkit_settings_set_enable_back_forward_navigation_gestures(search_settings(settings), 1)

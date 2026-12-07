@@ -22,6 +22,8 @@ final class Window {
     private let fieldBox: gpointer
     private let scrim: gpointer
     private let offers: gpointer
+    /// Find on Page, a pill in the page's top corner.
+    private let finding = Find()
 
     private var tabs: [Tab] = []
     private var chosen = -1
@@ -99,6 +101,8 @@ final class Window {
 
         let over = p(gtk_overlay_new())!
         gtk_overlay_set_child(search_overlay(over), search_widget(stack))
+        gtk_overlay_add_overlay(search_overlay(over), search_widget(finding.bar))
+        gtk_overlay_add_overlay(search_overlay(over), search_widget(Downloads.shared.panel))
         gtk_overlay_add_overlay(search_overlay(over), search_widget(scrim))
         gtk_overlay_add_overlay(search_overlay(over), search_widget(fieldBox))
 
@@ -126,7 +130,10 @@ final class Window {
         }
         tab.changed = { [weak self, weak tab] in
             guard let self, let tab else { return }
-            if tabs.firstIndex(where: { $0 === tab }) == chosen { settleField() }
+            if tabs.firstIndex(where: { $0 === tab }) == chosen {
+                settleField()
+                settleTitle()
+            }
             save()
         }
         // After the tab before it, which leaves New tab the last row without
@@ -152,6 +159,7 @@ final class Window {
         let name = tab.id.uuidString
         if gtk_stack_get_child_by_name(search_stack(stack), name) == nil {
             let page = tab.wake(in: world)
+            page.counted = { [weak self] matches in self?.finding.heard(matches: matches) }
             page.opens = { [weak self] url in
                 // A page asking for a window of its own becomes a tab beside
                 // this one, the way a link opened in the background does.
@@ -161,6 +169,8 @@ final class Window {
             gtk_stack_add_named(search_stack(stack), search_widget(page.view), name)
         }
         gtk_stack_set_visible_child_name(search_stack(stack), name)
+        finding.page = tab.page
+        settleTitle()
         // An empty tab is a field and nothing else: there is nowhere else to
         // type, and nothing behind it to dim.
         if tab.url == nil { showField() } else { hideField() }
@@ -228,6 +238,14 @@ final class Window {
 
     /// The field, caught up with the page it belongs to — unless it is being
     /// typed in, in which case it is left alone.
+    /// The window's name: the page's own, as the Mac titles its windows, so
+    /// the desktop's switcher and its bar say which page rather than which
+    /// browser.
+    private func settleTitle() {
+        let said = tabs.indices.contains(chosen) ? tabs[chosen].title : ""
+        gtk_window_set_title(search_window(window), said.isEmpty ? "Search" : said)
+    }
+
     private func settleField() {
         guard !typing, fieldShowing else { return }
         let text = page?.url.map(Address.editable) ?? ""
@@ -380,9 +398,21 @@ final class Window {
     func reload(ignoringCache: Bool = false) { page?.reload(ignoringCache: ignoringCache) }
     func back() { page?.back() }
     func forward() { page?.forward() }
-    func stop() { page?.stop() }
+    func stop() {
+        if finding.isShowing { finding.hide() } else { page?.stop() }
+    }
 
     func read() { page?.run(Reader.script) }
+
+    /// Ctrl-F, and Ctrl-G for the next one without going back to the pill.
+    func find() {
+        finding.page = page
+        finding.show()
+    }
+
+    func findAgain(_ forward: Bool) {
+        if finding.isShowing { finding.next(forward) } else { find() }
+    }
 
     func hideSomething() { page?.run(Curtain.pointing) }
 

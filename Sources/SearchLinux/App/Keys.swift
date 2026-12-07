@@ -38,6 +38,14 @@ enum Keys {
         case (UInt32(GDK_KEY_w), false), (UInt32(GDK_KEY_W), false):
             window.closeTab(); return true
 
+        case (UInt32(GDK_KEY_f), false), (UInt32(GDK_KEY_F), false):
+            window.find(); return true
+        // The next one, without going back to the pill, as ⌘G does.
+        case (UInt32(GDK_KEY_g), false), (UInt32(GDK_KEY_G), false):
+            window.findAgain(true); return true
+        case (UInt32(GDK_KEY_G), true), (UInt32(GDK_KEY_g), true):
+            window.findAgain(false); return true
+
         case (UInt32(GDK_KEY_r), false), (UInt32(GDK_KEY_R), false):
             window.reload(); return true
         // Reading mode, as on the Mac: ⇧⌘R there, Ctrl-Shift-R here.

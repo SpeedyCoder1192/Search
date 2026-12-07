@@ -46,6 +46,36 @@ static inline GtkImage *search_image(gpointer p) { return GTK_IMAGE(p); }
 static inline GtkListBox *search_list_box(gpointer p) { return GTK_LIST_BOX(p); }
 static inline GtkOverlay *search_overlay(gpointer p) { return GTK_OVERLAY(p); }
 static inline GtkPopover *search_popover(gpointer p) { return GTK_POPOVER(p); }
+static inline GtkToggleButton *search_toggle(gpointer p) { return GTK_TOGGLE_BUTTON(p); }
+static inline WebKitFindController *search_finder(gpointer p) { return WEBKIT_FIND_CONTROLLER(p); }
+static inline WebKitDownload *search_download(gpointer p) { return WEBKIT_DOWNLOAD(p); }
+
+// What a navigation decision is about, in one piece: which mouse button asked
+// for it, what was held down, and where it wants to go. Reaching through
+// three casts and two getters for each of those is C the Swift side has no
+// reason to carry.
+typedef struct {
+    unsigned int button;
+    unsigned int modifiers;
+    const char *uri;
+} SearchNavigation;
+
+static inline SearchNavigation search_navigation(gpointer decision) {
+    SearchNavigation about = { 0, 0, NULL };
+    if (!WEBKIT_IS_NAVIGATION_POLICY_DECISION(decision)) return about;
+    WebKitNavigationAction *action =
+        webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(decision));
+    if (!action) return about;
+    about.button = webkit_navigation_action_get_mouse_button(action);
+    about.modifiers = webkit_navigation_action_get_modifiers(action);
+    WebKitURIRequest *request = webkit_navigation_action_get_request(action);
+    if (request) about.uri = webkit_uri_request_get_uri(request);
+    return about;
+}
+
+static inline void search_decision_ignore(gpointer decision) {
+    webkit_policy_decision_ignore(WEBKIT_POLICY_DECISION(decision));
+}
 
 // A page. g_object_new is variadic too, and these three properties can only
 // be given at construction: a view's network session, its content manager (so

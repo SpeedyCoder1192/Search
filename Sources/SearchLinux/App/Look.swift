@@ -120,6 +120,60 @@ enum Theme {
         .field:focus-within { outline: none; }
         .field > text > placeholder { color: \(p.muted); opacity: 1; }
 
+        /* Find on Page: a pill in the page's top corner, the same ground and
+           hairline as everything else that floats here. */
+        .findbar {
+            background: \(p.ground);
+            border: 1px solid \(p.hairline);
+            border-radius: 12px;
+            padding: 6px 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, \(shadow));
+        }
+        .find-field {
+            background: transparent;
+            border: none;
+            padding: 2px 6px;
+            font-size: \(Measure.title)px;
+            color: \(p.ink);
+            caret-color: \(p.ink);
+        }
+        .find-field.missed { color: #d2504a; }
+        .find-count { color: \(p.muted); font-size: 11px; }
+        .find-switch, .find-door {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            min-width: 24px;
+            min-height: 24px;
+            padding: 0;
+            border-radius: 7px;
+            color: \(p.muted);
+            font-size: 11px;
+        }
+        .find-switch:hover, .find-door:hover { background: rgba(\(ink), \(dark ? 0.073 : 0.063)); }
+        .find-switch:checked { background: rgba(\(ink), \(dark ? 0.12 : 0.1)); color: \(p.ink); }
+
+        /* Files coming down: a panel in the page's other bottom corner. */
+        .downloads {
+            background: \(p.ground);
+            border: 1px solid \(p.hairline);
+            border-radius: 12px;
+            padding: 10px 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, \(shadow));
+        }
+        .downloads-title { color: \(p.muted); font-size: 11px; }
+        .download {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            border-radius: \(Measure.rowCorner)px;
+            padding: 6px 8px;
+            color: \(p.ink);
+        }
+        .download:hover { background: rgba(\(ink), \(dark ? 0.073 : 0.063)); }
+        .download label { font-size: \(Measure.title)px; font-weight: 400; }
+        .download .address { color: \(p.muted); font-size: 11px; }
+
         /* What it thinks you mean, hanging below the field rather than
            stacked with it, so a list that grows never moves the field. */
         .suggestions {

@@ -34,6 +34,10 @@ typealias WithNumber = @convention(c) (gpointer?, UInt32, gpointer?) -> Void
 typealias Deciding = @convention(c) (gpointer?, gpointer?, UInt32, gpointer?) -> gboolean
 typealias Creating = @convention(c) (gpointer?, gpointer?, gpointer?) -> gpointer?
 typealias Keyed = @convention(c) (gpointer?, UInt32, UInt32, UInt32, gpointer?) -> gboolean
+/// A signal that hands over one thing and wants a yes or no — a download
+/// asked where to go.
+typealias Deciding2 = @convention(c) (gpointer?, UnsafePointer<CChar>?, gpointer?) -> gboolean
+
 /// A click: the gesture, how many presses, and where, in the widget.
 typealias Released = @convention(c) (gpointer?, CInt, Double, Double, gpointer?) -> Void
 
@@ -62,6 +66,10 @@ func on(_ instance: gpointer?, _ signal: String, _ handler: Keyed, _ data: gpoin
 }
 
 func on(_ instance: gpointer?, _ signal: String, _ handler: Released, _ data: gpointer? = nil) {
+    search_signal_connect(instance, signal, unsafeBitCast(handler, to: GCallback.self), data)
+}
+
+func on(_ instance: gpointer?, _ signal: String, _ handler: Deciding2, _ data: gpointer? = nil) {
     search_signal_connect(instance, signal, unsafeBitCast(handler, to: GCallback.self), data)
 }
 

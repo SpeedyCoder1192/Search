@@ -68,6 +68,33 @@ final class Page {
         set { webkit_web_view_set_zoom_level(search_web_view(view), newValue) }
     }
 
+    // MARK: Looking for a word on it
+
+    /// How many of the word the page holds, as the engine answers. The find
+    /// bar listens; nothing else does.
+    var counted: (Int) -> Void = { _ in }
+
+    private var finder: gpointer { p(webkit_web_view_get_find_controller(search_web_view(view)))! }
+
+    /// Asked for afresh — a word changed, or a switch. Wrapping is on, as it
+    /// is in every browser's find bar; the two switches are the Mac's.
+    func find(_ text: String, forward: Bool, matchCase: Bool, wholeWords: Bool, fresh: Bool) {
+        var options = WEBKIT_FIND_OPTIONS_WRAP_AROUND.rawValue
+        if !matchCase { options |= WEBKIT_FIND_OPTIONS_CASE_INSENSITIVE.rawValue }
+        if wholeWords { options |= WEBKIT_FIND_OPTIONS_AT_WORD_STARTS.rawValue }
+        if !forward { options |= WEBKIT_FIND_OPTIONS_BACKWARDS.rawValue }
+
+        // The count comes back on its own signal, and only when asked for.
+        webkit_find_controller_count_matches(search_finder(finder), text, options, 1000)
+        webkit_find_controller_search(search_finder(finder), text, options, 1000)
+    }
+
+    func findNext() { webkit_find_controller_search_next(search_finder(finder)) }
+    func findPrevious() { webkit_find_controller_search_previous(search_finder(finder)) }
+
+    /// Done looking: the highlights go, and the page is as it was.
+    func findDone() { webkit_find_controller_search_finish(search_finder(finder)) }
+
     // MARK: What the engine says back
 
     private func listen() {
@@ -105,6 +132,32 @@ final class Page {
             if event == 3, let url = page.url { History.shared.take(url, title: page.title) }
             page.changed()
         } as WithNumber, box)
+
+        // How many of the word there are, and when there are none. Counted
+        // on its own signal because the search itself only moves.
+        on(finder, "counted-matches", { _, matches, data in
+            Held<Page>.unbox(data)?.counted(Int(matches))
+        } as WithNumber, box)
+
+        on(finder, "failed-to-find-text", { _, data in
+            Held<Page>.unbox(data)?.counted(0)
+        } as Plain, box)
+        // A link asked for somewhere other than here: the middle button, or
+        // Control held, as every browser on this desktop does it. The engine
+        // is told to leave this page alone and the frame opens a tab beside
+        // it — in the background, which is the point of asking that way.
+        on(view, "decide-policy", { _, decision, kind, data in
+            // WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION is 0.
+            guard kind == 0, let decision, let page = Held<Page>.unbox(data) else { return 0 }
+            let about = search_navigation(decision)
+            let control = about.modifiers & GDK_CONTROL_MASK.rawValue != 0
+            guard about.button == 2 || (about.button == 1 && control),
+                  let address = borrowing(about.uri), let url = URL(string: address)
+            else { return 0 }
+            search_decision_ignore(decision)
+            _ = page.opens(url)
+            return 1
+        } as Deciding, box)
 
         // window.open and target=_blank: the engine asks for a view, and
         // whatever the frame hands back is where the page goes. Handing back
