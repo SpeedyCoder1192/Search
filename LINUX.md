@@ -88,9 +88,11 @@ Change either in both or not at all.
 `~/.local/share/Search` — what Foundation calls the application support
 directory here. The names inside it are the Mac's exactly: `session.json`,
 `history.json`, `hidden.json`, `settings.json`. A folder copied from a Mac
-opens here, and a folder from here opens on a Mac. A run from the build
-folder, or with `SEARCH_PROBE` set, gets a folder of its own and never
-touches the one somebody is using.
+opens here, and a folder from here opens on a Mac. A run with `SEARCH_PROBE` set gets a
+folder of its own and never touches the one somebody is using — which is what
+the tests here do. Unlike the Mac, a run from `.build` is *not* a test run:
+`./linux.sh run` is how this browser is used until there is a package of it,
+and a real session kept in a throwaway folder is a session lost.
 
 ## Keys
 

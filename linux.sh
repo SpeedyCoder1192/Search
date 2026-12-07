@@ -3,6 +3,7 @@
 #
 #   ./linux.sh          a release build, into .build/release/search
 #   ./linux.sh run      the same, started
+#   ./linux.sh install  the same, copied to ~/.local/bin/search
 #   ./linux.sh debug    a debug build
 #
 # What it needs: GTK 4, WebKitGTK 6.0 and a Swift 6 toolchain. Nothing else —
@@ -32,4 +33,14 @@ fi
 swift build -c "$CONFIG" --product search
 
 echo "search: built .build/$CONFIG/search"
+
+# Put it on the path, for a browser you start from the desktop rather than
+# from a terminal in this folder.
+if [ "$STEP" = install ]; then
+    mkdir -p "$HOME/.local/bin"
+    cp ".build/$CONFIG/search" "$HOME/.local/bin/search"
+    echo "search: installed $HOME/.local/bin/search"
+    exit 0
+fi
+
 [ "$STEP" = run ] && exec "./.build/$CONFIG/search"

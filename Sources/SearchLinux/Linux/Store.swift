@@ -14,20 +14,19 @@ import Foundation
 // a Mac opens here, and a folder from here opens on a Mac.
 
 enum Store {
-    /// A run is a test run if it says so, or if it is being run straight out
-    /// of the build folder rather than from an installed binary. The second
-    /// half is not belt and braces: a development build launched from a
-    /// terminal once wrote over somebody's real session, and asking a person
-    /// to remember a flag is not a safeguard.
+    /// A run is a test run when it says so, and only then.
+    ///
+    /// The Mac also counts a run straight out of the build folder, because
+    /// there the browser people use is an installed app and anything in
+    /// .build is a development build. Here it is the other way round for now:
+    /// `./linux.sh run` is how this browser is used, so counting .build as a
+    /// test run quietly kept a real session in a throwaway folder. Automated
+    /// runs set SEARCH_PROBE, which is what the switch is for.
     ///
     /// Read with getenv, not ProcessInfo's environment, which builds a fresh
     /// dictionary of every variable at each call; this is asked in a launch's
     /// first seconds once per file.
-    static var testing: Bool { getenv("SEARCH_PROBE") != nil || fromBuildFolder }
-
-    private static let fromBuildFolder: Bool = {
-        CommandLine.arguments.first.map { $0.contains("/.build/") } ?? false
-    }()
+    static var testing: Bool { getenv("SEARCH_PROBE") != nil }
 
     /// Which test world a test run lives in, named as on the Mac:
     /// SEARCH_PROBE=1 is "Search (test)", SEARCH_PROBE=<name> a world of its
