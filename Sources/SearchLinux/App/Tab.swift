@@ -13,6 +13,11 @@ final class Tab {
 
     /// Where it is, whether or not it has a page yet.
     var url: URL?
+    /// The pin this tab stands for, when it stands for one: its row is not in
+    /// the column, its square is (Pins.swift).
+    var pinID: UUID?
+    var pin: String?
+    var home: String?
     var title: String
     /// Made on the first look (see Window.choose). Nil until then.
     private(set) var page: Page?
@@ -24,6 +29,8 @@ final class Tab {
 
     /// Clicked.
     var picked: () -> Void = {}
+    /// Right-clicked, at that point in the row: the frame opens the menu.
+    var menu: ((Double, Double)) -> Void = { _ in }
     /// Anything about the page changed that the row or the field shows.
     var changed: () -> Void = {}
 
@@ -54,6 +61,14 @@ final class Tab {
         on(row, "clicked", { _, data in
             Held<Tab>.unbox(data)?.picked()
         } as Plain, Held<Tab>.box(self))
+
+        // The right button, which the row's own menu hangs off.
+        let right = gtk_gesture_click_new()
+        gtk_gesture_single_set_button(search_gesture_single(p(right)), 3)
+        on(p(right), "pressed", { _, _, x, y, data in
+            Held<Tab>.unbox(data)?.menu((x, y))
+        } as Released, Held<Tab>.box(self))
+        gtk_widget_add_controller(search_widget(row), search_controller(p(right)))
     }
 
     deinit { g_object_unref(search_object(row)) }
@@ -96,10 +111,17 @@ final class Tab {
         return bare.first.map { String($0).uppercased() } ?? "•"
     }
 
-    /// What goes in the session file for this tab.
+    /// Whether the column shows it as a square at the top rather than a row.
+    var isPinned: Bool { pinID != nil }
+
+    /// What goes in the session file for this tab. A pinned tab carries what
+    /// makes it one, as the Mac's does, so pins.json and session.json agree.
     var entry: Session.Entry {
         var entry = Session.Entry(url: url?.absoluteString ?? "", title: title)
         entry.touched = Date()
+        entry.pinID = pinID
+        entry.pin = pin
+        entry.home = home
         return entry
     }
 }

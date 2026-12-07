@@ -34,12 +34,14 @@ not stay behind on the Mac.
 | Reading mode | `Ctrl-Shift-R` |
 | Light, dark, or the desktop's own | the frame and the pages follow |
 | The Mac's own look | the greys and the measures are `Palette` and `Metrics` from `Sources/Search/Design.swift`, number for number, rather than the desktop's theme colours — so it is the same browser on every distribution |
+| Pins | the squares across the top of the column, from `pins.json` — the Mac's file, buckets and all: a pin added here joins `shared`, and the buckets this browser has no spaces for are written back untouched |
+| A tab's own menu | right-click a row, or the Menu key: Pin Tab, Duplicate, Copy Address, Close Tab |
 | Find on Page | `Ctrl-F`, a pill in the page's corner with the count, match case and whole words |
 | Downloads | to the desktop's download folder, with a panel in the page's other corner; a click hands a finished file to the desktop |
 | Links where you ask | middle-click or `Ctrl`-click opens one in a tab beside this one |
 | Last session, back | `session.json`, the Mac's file |
 
-What is not here yet is most of the rest: spaces, pins, split view, bookmarks
+What is not here yet is most of the rest: spaces, split view, bookmarks
 panels, passwords, sync, picture-in-picture. Extensions are not a matter of
 porting: WebKitGTK has no WebExtensions API at all, so Chrome extensions would
 mean writing the runtime the Mac gets from WebKit. The
@@ -104,6 +106,7 @@ browsers on this desktop do.
 | `Ctrl-R` | reload |
 | `Alt-←` / `Alt-→` | back, forward |
 | `Ctrl-F` | find on page; `Ctrl-G` and `Ctrl-Shift-G` step through |
+| `Menu` or `Shift-F10` | the tab's menu, without the mouse |
 | `Ctrl-Shift-R` | reading mode |
 | `Ctrl-Shift-H` | hide something, for good |
 | `Ctrl-Shift-B` | the blocker, off on this site and on again |

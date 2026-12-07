@@ -98,6 +98,46 @@ enum Theme {
             font-weight: 500;
         }
 
+        /* The pins: squares the height of a row and a bit, one letter each,
+           across the top of the column. */
+        .pins { padding: 0 0 6px 0; }
+        .pins > flowboxchild { padding: 1px; }
+        .pin {
+            min-width: 30px;
+            min-height: 30px;
+            padding: 0;
+            border: none;
+            border-radius: 8px;
+            background: rgba(\(ink), \(tile));
+            color: \(p.muted);
+            font-size: 11px;
+            font-weight: 500;
+            box-shadow: none;
+        }
+        .pin:hover { background: rgba(\(ink), \(dark ? 0.1 : 0.085)); }
+        .pin.chosen { background: rgba(\(ink), \(dark ? 0.124 : 0.0995)); color: \(p.ink); }
+
+        /* A row's own menu. */
+        .menu > contents {
+            background: \(p.ground);
+            border: 1px solid \(p.hairline);
+            border-radius: 10px;
+            padding: 4px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, \(shadow));
+        }
+        .menu-list { background: transparent; }
+        .menu-list > row {
+            border-radius: 6px;
+            padding: 5px 10px;
+            min-height: 0;
+            color: \(p.ink);
+        }
+        .menu-item { font-size: \(Measure.title)px; font-weight: 400; }
+        .menu-list > row:hover, .menu-list > row:selected {
+            background: rgba(\(ink), \(dark ? 0.073 : 0.063));
+            color: \(p.ink);
+        }
+
         /* The last row of the column, and the quietest thing in the window. */
         .new-tab { color: \(p.faint); }
         .new-tab label { font-size: \(Measure.title)px; }

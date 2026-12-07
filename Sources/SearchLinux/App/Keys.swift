@@ -22,6 +22,13 @@ enum Keys {
             }
         }
 
+        // The tab's own menu, without the mouse: the Menu key beside the
+        // right Control, or Shift-F10, as every list on this desktop does it.
+        if keyval == UInt32(GDK_KEY_Menu) || (keyval == UInt32(GDK_KEY_F10) && shift) {
+            window.openMenuOnChosen()
+            return true
+        }
+
         guard control else {
             if keyval == UInt32(GDK_KEY_Escape) { window.stop(); return false }
             return false

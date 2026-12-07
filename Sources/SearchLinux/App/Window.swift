@@ -14,6 +14,11 @@ final class Window {
     private let stack: gpointer
     private let field: gpointer
     private let rows: gpointer
+    /// The pins, across the top of the column.
+    private let squares: gpointer
+    /// The menu a right-click on a row opens, and the row it was opened on.
+    private let menu: gpointer
+    private var menuTab: Tab?
     /// The row under the tabs that opens another, and the quietest thing in
     /// the window.
     private let newRow: gpointer
@@ -31,6 +36,12 @@ final class Window {
     /// finishes loading doesn't overwrite it mid-word.
     private var typing = false
     private var shown: [Suggestion] = []
+    /// Which pin each square stands for, and the menu's own rows.
+    private var pinned: [gpointer: UUID] = [:]
+    private var menuNames: [gpointer] = []
+    private var menuList: gpointer?
+    /// The column, which the menu hangs off.
+    private let column: gpointer
 
     init(app: gpointer, world: World) {
         self.world = world
@@ -39,10 +50,19 @@ final class Window {
         gtk_window_set_default_size(search_window(window), 1280, 820)
         gtk_window_set_title(search_window(window), "Search")
 
-        // The column: the tabs, and nothing else. The Mac has no field here
-        // and no toolbar — what the column holds is what is open.
-        let column = p(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0))!
+        // The column: the pins, the tabs, and nothing else. The Mac has no
+        // field here and no toolbar — what the column holds is what is open.
+        column = p(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0))!
         gtk_widget_add_css_class(search_widget(column), "column")
+
+        // The pins: squares across the top, wrapping when there are many.
+        squares = p(gtk_flow_box_new())!
+        gtk_widget_add_css_class(search_widget(squares), "pins")
+        gtk_flow_box_set_selection_mode(search_flow_box(squares), GTK_SELECTION_NONE)
+        gtk_flow_box_set_homogeneous(search_flow_box(squares), 1)
+        gtk_flow_box_set_min_children_per_line(search_flow_box(squares), 1)
+        gtk_flow_box_set_max_children_per_line(search_flow_box(squares), 16)
+        gtk_box_append(search_box(column), search_widget(squares))
 
         rows = p(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0))!
         let scroller = p(gtk_scrolled_window_new())!
@@ -114,7 +134,18 @@ final class Window {
         gtk_paned_set_position(search_paned(paned), CInt(Prefs.shared.columnWidth))
         gtk_window_set_child(search_window(window), search_widget(paned))
 
+        menu = p(gtk_popover_new())!
+        gtk_widget_add_css_class(search_widget(menu), "menu")
+        gtk_popover_set_has_arrow(search_popover(menu), 0)
+        gtk_popover_set_position(search_popover(menu), GTK_POS_RIGHT)
+        let items = p(gtk_list_box_new())!
+        gtk_popover_set_child(search_popover(menu), search_widget(items))
+        gtk_widget_set_parent(search_widget(menu), search_widget(column))
+
         listen()
+        buildMenu(into: items)
+        settlePins()
+        Pins.shared.changed = { [weak self] in self?.settlePins() }
         restore()
         gtk_window_present(search_window(window))
     }
@@ -127,6 +158,10 @@ final class Window {
         tab.picked = { [weak self, weak tab] in
             guard let self, let tab, let index = tabs.firstIndex(where: { $0 === tab }) else { return }
             choose(index)
+        }
+        tab.menu = { [weak self, weak tab] point in
+            guard let self, let tab else { return }
+            openMenu(on: tab, at: point)
         }
         tab.changed = { [weak self, weak tab] in
             guard let self, let tab else { return }
@@ -171,6 +206,7 @@ final class Window {
         gtk_stack_set_visible_child_name(search_stack(stack), name)
         finding.page = tab.page
         settleTitle()
+        settlePins()
         // An empty tab is a field and nothing else: there is nowhere else to
         // type, and nothing behind it to dim.
         if tab.url == nil { showField() } else { hideField() }
@@ -284,6 +320,146 @@ final class Window {
 
     private func hideOffers() {
         gtk_widget_set_visible(search_widget(offers), 0)
+    }
+
+    // MARK: Pins
+
+    /// The squares, drawn from pins.json. Cheap enough to do whole: there are
+    /// a handful of pins, not a hundred.
+    private func settlePins() {
+        while let child = gtk_flow_box_get_child_at_index(search_flow_box(squares), 0) {
+            gtk_flow_box_remove(search_flow_box(squares), search_widget(p(child)))
+        }
+        let pins = Pins.shared.all.filter { $0.listed != true }
+        gtk_widget_set_visible(search_widget(squares), pins.isEmpty ? 0 : 1)
+        for def in pins {
+            let square = p(gtk_button_new_with_label(def.letter))!
+            gtk_widget_add_css_class(search_widget(square), "pin")
+            gtk_widget_set_tooltip_text(search_widget(square), def.said)
+            if tabs.indices.contains(chosen), tabs[chosen].pinID == def.id {
+                gtk_widget_add_css_class(search_widget(square), "chosen")
+            }
+            let id = def.id
+            pinned[square] = id
+            on(square, "clicked", { square, data in
+                guard let window = Held<Window>.unbox(data), let square,
+                      let id = window.pinned[square] else { return }
+                window.openPin(id)
+            } as Plain, Held<Window>.box(self))
+            gtk_flow_box_append(search_flow_box(squares), search_widget(square))
+        }
+    }
+
+    /// A pin clicked: this window's tab for it, or a new one at the page it
+    /// was pinned at. Each window holds its own tab for each pin, as the Mac
+    /// does — the pin is shared, the page you took it to is not.
+    private func openPin(_ id: UUID) {
+        if let index = tabs.firstIndex(where: { $0.pinID == id }) { return choose(index) }
+        guard let def = Pins.shared.def(id), let home = URL(string: def.home) else { return }
+        let tab = open(home, title: def.said)
+        tab.pinID = id
+        tab.pin = def.letter
+        tab.home = def.home
+        gtk_widget_set_visible(search_widget(tab.row), 0)
+        settlePins()
+        save()
+    }
+
+    /// Pin Tab, from a row's menu. The page it is on now is the page it is
+    /// pinned at.
+    private func pin(_ tab: Tab) {
+        guard let url = tab.url, tab.pinID == nil else { return }
+        let def = Pins.shared.pin(home: url, title: tab.title)
+        tab.pinID = def.id
+        tab.pin = def.letter
+        tab.home = def.home
+        gtk_widget_set_visible(search_widget(tab.row), 0)
+        settlePins()
+        save()
+    }
+
+    private func unpin(_ tab: Tab) {
+        guard let id = tab.pinID else { return }
+        Pins.shared.unpin(id)
+        tab.pinID = nil
+        tab.pin = nil
+        tab.home = nil
+        gtk_widget_set_visible(search_widget(tab.row), 1)
+        settlePins()
+        save()
+    }
+
+    // MARK: The menu on a row
+
+    /// Built once: a popover of plain rows, pointed at whichever tab was
+    /// right-clicked. What each one says is settled as it opens, because Pin
+    /// Tab and Unpin are the same line.
+    private func buildMenu(into items: gpointer) {
+        // A list, not a column of buttons: a list walks with the arrows and
+        // takes a line with Return on its own, which is what a menu has to do
+        // for a hand that isn't on the mouse.
+        gtk_list_box_set_selection_mode(search_list_box(items), GTK_SELECTION_SINGLE)
+        gtk_widget_add_css_class(search_widget(items), "menu-list")
+        for name in ["Pin Tab", "Duplicate", "Copy Address", "Close Tab"] {
+            let said = p(gtk_label_new(name))!
+            gtk_label_set_xalign(search_label(said), 0)
+            gtk_widget_add_css_class(search_widget(said), "menu-item")
+            menuNames.append(said)
+            gtk_list_box_append(search_list_box(items), search_widget(said))
+        }
+        on(items, "row-activated", { _, row, data in
+            guard let window = Held<Window>.unbox(data), let row,
+                  let tab = window.menuTab else { return }
+            let which = Int(gtk_list_box_row_get_index(search_list_box_row(row)))
+            gtk_popover_popdown(search_popover(window.menu))
+            switch which {
+            case 0: tab.isPinned ? window.unpin(tab) : window.pin(tab)
+            case 1: window.open(tab.url, title: tab.title)
+            case 2: window.copy(tab.url)
+            default:
+                if let at = window.tabs.firstIndex(where: { $0 === tab }) { window.close(at) }
+            }
+        } as WithArgument, Held<Window>.box(self))
+        menuList = items
+    }
+
+    /// Right-clicked: the menu, where the pointer is, about that tab.
+    private func openMenu(on tab: Tab, at point: (Double, Double)) {
+        menuTab = tab
+        gtk_label_set_text(search_label(menuNames[0]), tab.isPinned ? "Unpin" : "Pin Tab")
+        var box = GdkRectangle(x: CInt(point.0), y: CInt(point.1), width: 1, height: 1)
+        // The row's place in the column, which is what the popover points at.
+        var found = graphene_point_t(x: Float(point.0), y: Float(point.1))
+        var landed = graphene_point_t(x: 0, y: 0)
+        if gtk_widget_compute_point(search_widget(tab.row), search_widget(column), &found, &landed) != 0 {
+            box.x = CInt(landed.x)
+            box.y = CInt(landed.y)
+        }
+        gtk_popover_set_pointing_to(search_popover(menu), &box)
+        gtk_popover_popup(search_popover(menu))
+        // The list takes the keys, so the menu walks with the arrows and is
+        // taken with Return: a popover hands the focus to nothing by itself.
+        if let menuList {
+            gtk_list_box_select_row(search_list_box(menuList),
+                                    gtk_list_box_get_row_at_index(search_list_box(menuList), 0))
+            gtk_widget_grab_focus(search_widget(menuList))
+        }
+    }
+
+    /// The menu on the tab in front, from the keyboard — the Menu key, or
+    /// Shift-F10, which is how a list offers its menu to a hand that isn't
+    /// on the mouse.
+    func openMenuOnChosen() {
+        guard tabs.indices.contains(chosen) else { return }
+        openMenu(on: tabs[chosen], at: (12, 14))
+    }
+
+    /// An address on the clipboard, for Copy Address.
+    private func copy(_ url: URL?) {
+        guard let url else { return }
+        gdk_clipboard_set_text(
+            gdk_display_get_clipboard(gdk_display_get_default()), url.absoluteString
+        )
     }
 
     // MARK: Summoning the field
@@ -435,8 +611,15 @@ final class Window {
         let shape = Session.read()
         for entry in shape.tabs {
             let url = URL(string: entry.url)
-            open(url, title: entry.title, choosing: false)
+            let tab = open(url, title: entry.title, choosing: false)
+            tab.pinID = entry.pinID
+            tab.pin = entry.pin
+            tab.home = entry.home
+            // A pin that is no longer in pins.json is a plain tab again.
+            if let id = tab.pinID, !Pins.shared.holds(id) { tab.pinID = nil }
+            if tab.isPinned { gtk_widget_set_visible(search_widget(tab.row), 0) }
         }
+        settlePins()
         // An empty tab brings the field up by itself (choose), so nothing
         // else asks for it here: asking twice put it away again.
         if tabs.isEmpty { open(nil); return }

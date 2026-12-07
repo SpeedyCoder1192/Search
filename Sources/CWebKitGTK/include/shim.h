@@ -47,6 +47,9 @@ static inline GtkListBox *search_list_box(gpointer p) { return GTK_LIST_BOX(p); 
 static inline GtkOverlay *search_overlay(gpointer p) { return GTK_OVERLAY(p); }
 static inline GtkPopover *search_popover(gpointer p) { return GTK_POPOVER(p); }
 static inline GtkToggleButton *search_toggle(gpointer p) { return GTK_TOGGLE_BUTTON(p); }
+static inline GtkFlowBox *search_flow_box(gpointer p) { return GTK_FLOW_BOX(p); }
+static inline GtkGestureSingle *search_gesture_single(gpointer p) { return GTK_GESTURE_SINGLE(p); }
+static inline GtkListBoxRow *search_list_box_row(gpointer p) { return GTK_LIST_BOX_ROW(p); }
 static inline WebKitFindController *search_finder(gpointer p) { return WEBKIT_FIND_CONTROLLER(p); }
 static inline WebKitDownload *search_download(gpointer p) { return WEBKIT_DOWNLOAD(p); }
 
