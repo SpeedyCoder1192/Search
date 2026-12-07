@@ -40,8 +40,10 @@ enum Theme {
     private enum Measure {
         static let row = 28          // Prefs.sideRow
         static let rowCorner = 9     // the pill under a row
-        static let mark = 16         // Metrics.tabMark, and its tile
-        static let title = 13        // Prefs.sideTitle, 12.5 on the Mac
+        static let mark = 16         // Mark's own size in a row
+        static let title = 12.5      // Prefs.sideTitle
+        static let pin = 34          // the square a pin is drawn at
+        static let pinCorner = 9     // scale * 9 / 34, at that scale
         static let field = 560       // Metrics.fieldWidth
         static let fieldCorner = 14
         static let side = 232        // Metrics.side
@@ -54,7 +56,14 @@ enum Theme {
     private static func sheet(dark: Bool) -> String {
         let p = dark ? Palette.dark : Palette.light
         let ink = dark ? "255, 255, 255" : "0, 0, 0"
-        let tile = dark ? 0.073 : 0.063          // Greys.tile
+        // Greys.white, by the numbers in Design.swift: the pill under the
+        // live row, the one under the pointer, the grey a pinned square
+        // rests at, and the darker grey it takes when its page is in front.
+        let wash = dark ? 0.073 : 0.063
+        let hover = dark ? 0.045 : 0.035
+        let tile = (dark ? 0.073 : 0.063) * 0.55     // Greys.tile
+        let pinLive = dark ? 0.112 : 0.10
+        let markTile = 0.06                          // Mark's own, in Icons.swift
         let shadow = dark ? 0.35 : 0.06
 
         return """
@@ -81,41 +90,53 @@ enum Theme {
             box-shadow: none;
             color: \(p.ink);
         }
-        .tab:hover { background: rgba(\(ink), \(dark ? 0.045 : 0.035)); }
-        .tab.chosen { background: rgba(\(ink), \(dark ? 0.073 : 0.063)); }
-        .tab label { font-size: \(Measure.title)px; font-weight: 400; }
-        .tab.loading label { color: \(p.muted); }
+        .tab:hover { background: rgba(\(ink), \(hover)); }
+        .tab.chosen { background: rgba(\(ink), \(wash)); }
 
-        /* The mark: the site's first letter on a small tile, left of the
-           title, the tile a shade of the ground rather than a grey. */
-        .mark {
+        /* A title is the quiet grey until its page is the one in front, and
+           a step short of full ink under the pointer — the rule the Mac's
+           row keeps (Side.swift: live ? Palette.ink : greys.muted). */
+        .tab label { font-size: \(Measure.title)px; font-weight: 400; color: \(p.muted); }
+        .tab:hover label { color: rgba(\(ink), 0.7); }
+        .tab.chosen label { color: \(p.ink); }
+
+        /* The mark: the site's own icon once there is one, and until then
+           its first letter on a tile a shade of the ground. The letter
+           stays grey on the live row, as Mark has it. */
+        .mark, .mark-icon {
             min-width: \(Measure.mark)px;
             min-height: \(Measure.mark)px;
-            border-radius: 5px;
-            background: rgba(\(ink), \(tile));
-            color: \(p.muted);
+        }
+        .mark {
+            border-radius: 4px;
+            background: rgba(\(ink), \(markTile));
             font-size: 9px;
             font-weight: 500;
         }
+        .tab .mark, .tab:hover .mark, .tab.chosen .mark { color: \(p.muted); }
+        .tab.loading label { color: \(p.muted); }
 
         /* The pins: squares the height of a row and a bit, one letter each,
            across the top of the column. */
-        .pins { padding: 0 0 6px 0; }
-        .pins > flowboxchild { padding: 1px; }
+        .pins { padding: 0 0 10px 0; }
+        .pins > flowboxchild { padding: 0; min-width: 0; min-height: 0; }
         .pin {
-            min-width: 30px;
-            min-height: 30px;
+            min-width: \(Measure.pin)px;
+            min-height: \(Measure.pin)px;
             padding: 0;
             border: none;
-            border-radius: 8px;
+            border-radius: \(Measure.pinCorner)px;
             background: rgba(\(ink), \(tile));
             color: \(p.muted);
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 500;
             box-shadow: none;
         }
-        .pin:hover { background: rgba(\(ink), \(dark ? 0.1 : 0.085)); }
-        .pin.chosen { background: rgba(\(ink), \(dark ? 0.124 : 0.0995)); color: \(p.ink); }
+        /* A square under the pointer takes the live row's grey, which is a
+           step up from the one it rests at; the pin whose page is in front
+           is darker again, or it was lost among the others. */
+        .pin:hover { background: rgba(\(ink), \(wash)); color: rgba(\(ink), 0.7); }
+        .pin.chosen { background: rgba(\(ink), \(pinLive)); color: \(p.ink); }
 
         /* A row's own menu. */
         .menu > contents {
@@ -139,9 +160,8 @@ enum Theme {
         }
 
         /* The last row of the column, and the quietest thing in the window. */
-        .new-tab { color: \(p.faint); }
-        .new-tab label { font-size: \(Measure.title)px; }
-        .new-tab:hover { color: \(p.muted); }
+        .new-tab label { color: \(p.faint); font-size: \(Measure.title)px; }
+        .new-tab:hover label { color: rgba(\(ink), 0.7); }
 
         /* The field: centred over the page, 560 wide, with the page dimmed
            behind it. Nothing of it is on screen until it is asked for. */

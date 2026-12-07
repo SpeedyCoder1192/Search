@@ -24,7 +24,11 @@ final class Tab {
 
     /// The row in the column.
     let row: gpointer
+    /// What stands for the page: the site's icon once there is one, and a
+    /// letter on a faint tile until then, as Mark does it on the Mac.
     private let mark: gpointer
+    private let letter: gpointer
+    private let icon: gpointer
     private let name: gpointer
 
     /// Clicked.
@@ -48,8 +52,14 @@ final class Tab {
         gtk_widget_add_css_class(search_widget(row), "tab")
 
         let line = p(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8))!
-        mark = p(gtk_label_new(Tab.letter(for: url)))!
-        gtk_widget_add_css_class(search_widget(mark), "mark")
+        mark = p(gtk_stack_new())!
+        letter = p(gtk_label_new(Tab.letter(for: url)))!
+        gtk_widget_add_css_class(search_widget(letter), "mark")
+        icon = p(gtk_image_new())!
+        gtk_image_set_pixel_size(search_image(icon), 16)
+        gtk_widget_add_css_class(search_widget(icon), "mark-icon")
+        gtk_stack_add_named(search_stack(mark), search_widget(letter), "letter")
+        gtk_stack_add_named(search_stack(mark), search_widget(icon), "icon")
         name = p(gtk_label_new(self.title))!
         gtk_label_set_ellipsize(search_label(name), PANGO_ELLIPSIZE_END)
         gtk_label_set_xalign(search_label(name), 0)
@@ -92,7 +102,13 @@ final class Tab {
         if let there = page.url { url = there }
         if !page.title.isEmpty { title = page.title }
         gtk_label_set_text(search_label(name), title)
-        gtk_label_set_text(search_label(mark), Tab.letter(for: url))
+        if let there = page.icon {
+            gtk_image_set_from_paintable(search_image(icon), search_paintable(there))
+            gtk_stack_set_visible_child_name(search_stack(mark), "icon")
+        } else {
+            gtk_label_set_text(search_label(letter), Tab.letter(for: url))
+            gtk_stack_set_visible_child_name(search_stack(mark), "letter")
+        }
         if page.loading { gtk_widget_add_css_class(search_widget(row), "loading") }
         else { gtk_widget_remove_css_class(search_widget(row), "loading") }
         changed()

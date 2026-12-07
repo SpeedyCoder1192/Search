@@ -68,6 +68,10 @@ final class Page {
         set { webkit_web_view_set_zoom_level(search_web_view(view), newValue) }
     }
 
+    /// The site's own icon, as the engine fetched it, or nil until there is
+    /// one. WebKit owns the texture; the row draws it and does not keep it.
+    var icon: gpointer? { p(webkit_web_view_get_favicon(search_web_view(view))) }
+
     // MARK: Looking for a word on it
 
     /// How many of the word the page holds, as the engine answers. The find
@@ -113,6 +117,13 @@ final class Page {
             guard let page = Held<Page>.unbox(data) else { return }
             page.url = borrowing(webkit_web_view_get_uri(search_web_view(object))).flatMap(URL.init(string:))
             page.changed()
+        } as WithArgument, box)
+
+        // The site's icon, which arrives after the page and changes again
+        // when a site swaps it. The row redraws on the same signal as the
+        // rest, since it is the same row.
+        on(view, "notify::favicon", { _, _, data in
+            Held<Page>.unbox(data)?.changed()
         } as WithArgument, box)
 
         on(view, "notify::estimated-load-progress", { object, _, data in

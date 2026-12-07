@@ -34,6 +34,7 @@ not stay behind on the Mac.
 | Reading mode | `Ctrl-Shift-R` |
 | Light, dark, or the desktop's own | the frame and the pages follow |
 | The Mac's own look | the greys and the measures are `Palette` and `Metrics` from `Sources/Search/Design.swift`, number for number, rather than the desktop's theme colours — so it is the same browser on every distribution |
+| A site's own icon | the favicon in a row's mark, as WebKit fetches it; the first letter on a tile until there is one |
 | Pins | the squares across the top of the column, from `pins.json` — the Mac's file, buckets and all: a pin added here joins `shared`, and the buckets this browser has no spaces for are written back untouched |
 | A tab's own menu | right-click a row, or the Menu key: Pin Tab, Duplicate, Copy Address, Close Tab |
 | Find on Page | `Ctrl-F`, a pill in the page's corner with the count, match case and whole words |

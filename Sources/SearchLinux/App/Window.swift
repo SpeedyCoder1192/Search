@@ -59,7 +59,13 @@ final class Window {
         squares = p(gtk_flow_box_new())!
         gtk_widget_add_css_class(search_widget(squares), "pins")
         gtk_flow_box_set_selection_mode(search_flow_box(squares), GTK_SELECTION_NONE)
-        gtk_flow_box_set_homogeneous(search_flow_box(squares), 1)
+        // Squares of a fixed size, left to right and wrapping — not shared
+        // out across the column, which stretched four pins into four
+        // rectangles.
+        gtk_flow_box_set_homogeneous(search_flow_box(squares), 0)
+        gtk_flow_box_set_column_spacing(search_flow_box(squares), 6)
+        gtk_flow_box_set_row_spacing(search_flow_box(squares), 6)
+        gtk_widget_set_halign(search_widget(squares), GTK_ALIGN_START)
         gtk_flow_box_set_min_children_per_line(search_flow_box(squares), 1)
         gtk_flow_box_set_max_children_per_line(search_flow_box(squares), 16)
         gtk_box_append(search_box(column), search_widget(squares))
