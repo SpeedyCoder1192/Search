@@ -1,88 +1,180 @@
 import CWebKitGTK
 import Foundation
 
-// Light, dark, or the desktop's own — the frame and the pages follow.
+// What the browser is drawn with: the Mac's palette and the Mac's measures,
+// to the number.
 //
-// The Mac gets its colours from the system; here the frame is styled with one
-// small sheet of CSS and the dark variant is asked for through GTK's own
-// setting, so a desktop that switches at sunset switches the browser with it.
+// Not the desktop's theme colours. Search draws itself the same on any Mac,
+// light or dark, whatever the system accent is, and a port that borrows GTK's
+// @theme_bg_color is a different-looking browser on every distribution — which
+// is what it was until this was written. The greys below are Palette in
+// Sources/Search/Design.swift, pair by pair, and the sizes are Metrics; change
+// either in both or not at all (LINUX.md).
 
 enum Theme {
     private static var provider: gpointer?
 
-    /// What the frame is drawn with. Quiet on purpose: a tab column that
-    /// looks like part of the window rather than a panel on top of it, and a
-    /// field with no box round it until it is being typed in.
-    private static let sheet = """
-    window { background: @theme_bg_color; }
+    /// Palette.NS, as the Mac states it: a white level for a light window and
+    /// one for a dark. Written here the way Design.swift writes it so the two
+    /// can be read side by side.
+    private struct Palette {
+        let ground, ink, muted, faint, hairline, wash, hover, frame: String
 
-    .column {
-        background: transparent;
-        padding: 6px;
-    }
-
-    .field {
-        background: alpha(@theme_fg_color, 0.06);
-        border: none;
-        border-radius: 7px;
-        padding: 6px 8px;
-        margin: 2px 2px 8px 2px;
-        caret-color: @theme_fg_color;
-    }
-    .field:focus-within {
-        background: alpha(@theme_fg_color, 0.10);
-        outline: none;
-        box-shadow: none;
-    }
-
-    .tab {
-        border-radius: 7px;
-        padding: 5px 8px;
-        margin: 1px 2px;
-        background: transparent;
-        border: none;
-        box-shadow: none;
-        min-height: 0;
-    }
-    .tab:hover { background: alpha(@theme_fg_color, 0.07); }
-    .tab.chosen { background: alpha(@theme_fg_color, 0.13); }
-    .tab label { font-size: 0.95em; }
-    .tab.loading label { opacity: 0.55; }
-
-    .mark {
-        font-size: 0.75em;
-        font-weight: 600;
-        opacity: 0.7;
-        min-width: 16px;
-    }
-
-    .suggestions { background: @theme_base_color; border-radius: 9px; padding: 4px; }
-    .suggestion { padding: 5px 8px; border-radius: 6px; }
-    .suggestion .address { opacity: 0.6; font-size: 0.85em; }
-    """
-
-    /// Loaded once for the whole display, as a stylesheet is on the Mac.
-    static func dress() {
-        guard provider == nil else { return }
-        let css = gtk_css_provider_new()
-        gtk_css_provider_load_from_string(css, sheet)
-        gtk_style_context_add_provider_for_display(
-            gdk_display_get_default(), search_style_provider(p(css)),
-            guint(GTK_STYLE_PROVIDER_PRIORITY_APPLICATION)
+        static let light = Palette(
+            ground: grey(1.0), ink: grey(0.09), muted: grey(0.55), faint: grey(0.83),
+            hairline: grey(0.91), wash: grey(0.937), hover: grey(0.965), frame: grey(0.955)
         )
-        provider = p(css)
+        static let dark = Palette(
+            ground: grey(0.11), ink: grey(0.93), muted: grey(0.58), faint: grey(0.32),
+            hairline: grey(0.20), wash: grey(0.175), hover: grey(0.15), frame: grey(0.075)
+        )
+
+        private static func grey(_ white: Double) -> String {
+            let level = Int((white * 255).rounded())
+            return String(format: "#%02x%02x%02x", level, level, level)
+        }
+    }
+
+    /// Metrics, from the same file: the column's width and its rows, the
+    /// field's width and its corner.
+    private enum Measure {
+        static let row = 28          // Prefs.sideRow
+        static let rowCorner = 9     // the pill under a row
+        static let mark = 16         // Metrics.tabMark, and its tile
+        static let title = 13        // Prefs.sideTitle, 12.5 on the Mac
+        static let field = 560       // Metrics.fieldWidth
+        static let fieldCorner = 14
+        static let side = 232        // Metrics.side
+    }
+
+    /// One sheet, for the appearance the window has. The tile a mark sits on
+    /// and the greys of a row are ink over the ground rather than opaque
+    /// greys of their own, as Greys in Design.swift has them, so a row reads
+    /// the same on either ground.
+    private static func sheet(dark: Bool) -> String {
+        let p = dark ? Palette.dark : Palette.light
+        let ink = dark ? "255, 255, 255" : "0, 0, 0"
+        let tile = dark ? 0.073 : 0.063          // Greys.tile
+        let shadow = dark ? 0.35 : 0.06
+
+        return """
+        window, .frame { background: \(p.ground); }
+
+        /* The column: the page's own white, with one hairline between them —
+           the tabs down the side with the page edge to edge, as the Mac draws
+           it without a card. */
+        .column {
+            background: \(p.ground);
+            border-right: 1px solid \(p.hairline);
+            padding: 10px 10px 6px 10px;
+        }
+
+        /* A row is a pill the height of a line of tabs, and nothing at all
+           until it is live or under the pointer. */
+        .tab {
+            min-height: \(Measure.row)px;
+            padding: 0 6px;
+            margin: 1px 0;
+            border: none;
+            border-radius: \(Measure.rowCorner)px;
+            background: transparent;
+            box-shadow: none;
+            color: \(p.ink);
+        }
+        .tab:hover { background: rgba(\(ink), \(dark ? 0.045 : 0.035)); }
+        .tab.chosen { background: rgba(\(ink), \(dark ? 0.073 : 0.063)); }
+        .tab label { font-size: \(Measure.title)px; font-weight: 400; }
+        .tab.loading label { color: \(p.muted); }
+
+        /* The mark: the site's first letter on a small tile, left of the
+           title, the tile a shade of the ground rather than a grey. */
+        .mark {
+            min-width: \(Measure.mark)px;
+            min-height: \(Measure.mark)px;
+            border-radius: 5px;
+            background: rgba(\(ink), \(tile));
+            color: \(p.muted);
+            font-size: 9px;
+            font-weight: 500;
+        }
+
+        /* The last row of the column, and the quietest thing in the window. */
+        .new-tab { color: \(p.faint); }
+        .new-tab label { font-size: \(Measure.title)px; }
+        .new-tab:hover { color: \(p.muted); }
+
+        /* The field: centred over the page, 560 wide, with the page dimmed
+           behind it. Nothing of it is on screen until it is asked for. */
+        .scrim { background: alpha(\(p.ground), 0.74); }
+
+        .field {
+            background: \(p.ground);
+            border: 1px solid \(p.hairline);
+            border-radius: \(Measure.fieldCorner)px;
+            padding: 14px 22px;
+            font-size: 15px;
+            color: \(p.ink);
+            caret-color: \(p.ink);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, \(shadow));
+        }
+        .field:focus-within { outline: none; }
+        .field > text > placeholder { color: \(p.muted); opacity: 1; }
+
+        /* What it thinks you mean, hanging below the field rather than
+           stacked with it, so a list that grows never moves the field. */
+        .suggestions {
+            background: \(p.ground);
+            border: 1px solid \(p.hairline);
+            border-radius: \(Measure.fieldCorner)px;
+            padding: 6px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, \(shadow));
+        }
+        .suggestions > row {
+            border-radius: \(Measure.rowCorner)px;
+            padding: 9px 12px;
+            color: \(p.ink);
+        }
+        .suggestions > row:hover, .suggestions > row:selected {
+            background: rgba(\(ink), \(dark ? 0.073 : 0.063));
+            color: \(p.ink);
+        }
+        .suggestion label { font-size: \(Measure.title)px; font-weight: 400; }
+        .suggestion .address { color: \(p.muted); font-size: 11px; }
+        """
+    }
+
+    /// The column's width, as the Mac has it, for a window with nothing
+    /// saved yet.
+    static var columnWidth: Int { Measure.side }
+
+    /// The field's width, so the frame can size it to the number Metrics gives.
+    static var fieldWidth: Int { Measure.field }
+
+    /// Loaded once for the whole display, as a stylesheet is on the Mac, and
+    /// loaded again when light becomes dark.
+    static func dress() {
+        if provider == nil {
+            let css = gtk_css_provider_new()
+            provider = p(css)
+            gtk_style_context_add_provider_for_display(
+                gdk_display_get_default(), search_style_provider(p(css)),
+                guint(GTK_STYLE_PROVIDER_PRIORITY_APPLICATION)
+            )
+        }
         follow()
     }
 
     /// Settings › Appearance, applied: the desktop's own, or the one chosen.
     static func follow() {
-        let settings = p(gtk_settings_get_default())
+        let wanted: Bool
         switch Prefs.shared.look {
-        // The desktop says. GTK reads the portal's colour scheme itself, so
-        // this only repeats what it already found.
-        case .system: wear(dark(), on: settings)
-        case .light: wear(false, on: settings)
-        case .dark: wear(true, on: settings)
+        case .system: wanted = dark()
+        case .light: wanted = false
+        case .dark: wanted = true
+        }
+        wear(wanted, on: p(gtk_settings_get_default()))
+        if let provider {
+            gtk_css_provider_load_from_string(search_css(provider), sheet(dark: wanted))
         }
     }
 

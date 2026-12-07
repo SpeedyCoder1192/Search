@@ -27,12 +27,13 @@ not stay behind on the Mac.
 | | |
 |---|---|
 | Tabs down the left | one column, one field, and the page |
-| One field | an address goes there, words go to your engine; completions come from your own history and nothing is sent anywhere until you press Return |
+| One field, summoned | there is no field standing in the column: `Ctrl-L` raises it over the page, centred, as the Mac does. An address goes there, words go to your engine; completions come from your own history, and nothing is sent anywhere until you press Return |
 | Tabs that cost nothing until you click them | a restored tab has no page until it is chosen |
 | The ad blocker, before the page | WebKit's content blocker, the Mac's rules |
 | Hide anything, for good | `Ctrl-Shift-H`, click the thing; gone on that site before the next page draws |
 | Reading mode | `Ctrl-Shift-R` |
 | Light, dark, or the desktop's own | the frame and the pages follow |
+| The Mac's own look | the greys and the measures are `Palette` and `Metrics` from `Sources/Search/Design.swift`, number for number, rather than the desktop's theme colours — so it is the same browser on every distribution |
 | Last session, back | `session.json`, the Mac's file |
 
 What is not here yet is most of the rest: spaces, pins, split view, bookmarks
@@ -68,6 +69,10 @@ macOS files:
   a port gets an opinion about.
 - **`App/Shield.swift`** — the blocked domains, the ad slots, the per-site
   selectors, lifted from `Sources/Search/Shield.swift` unchanged.
+- **`App/Look.swift`** — the palette and the measures, read off
+  `Sources/Search/Design.swift`: the white levels of each grey, the 28-point
+  row and its 9-point pill, the 232-point column, the 560-point field and its
+  14-point corner. A number that changes there changes here.
 
 Change either in both or not at all.
 

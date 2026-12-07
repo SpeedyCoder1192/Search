@@ -134,7 +134,7 @@ final class Prefs {
 
     /// How wide the column of tabs is, in points, as the person last left it.
     var columnWidth: Double {
-        get { values["columnWidth"] as? Double ?? 220 }
+        get { values["columnWidth"] as? Double ?? 232 }
         set { set("columnWidth", newValue) }
     }
 

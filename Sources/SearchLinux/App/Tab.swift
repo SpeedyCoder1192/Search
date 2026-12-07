@@ -32,6 +32,12 @@ final class Tab {
         self.title = title.isEmpty ? (url?.host ?? "New Tab") : title
 
         row = p(gtk_button_new())!
+        // Held by this Tab as well as by the column: a GTK box takes the only
+        // reference a fresh widget has, so a row removed from the column — to
+        // keep New tab last, or because the tab was closed — was freed while
+        // this still pointed at it, and the next row built landed on the same
+        // memory.
+        g_object_ref_sink(search_object(row))
         gtk_widget_add_css_class(search_widget(row), "tab")
 
         let line = p(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8))!
@@ -49,6 +55,8 @@ final class Tab {
             Held<Tab>.unbox(data)?.picked()
         } as Plain, Held<Tab>.box(self))
     }
+
+    deinit { g_object_unref(search_object(row)) }
 
     /// The page, made now if this is the first look at it.
     func wake(in world: World) -> Page {

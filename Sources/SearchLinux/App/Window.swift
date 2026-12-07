@@ -14,7 +14,13 @@ final class Window {
     private let stack: gpointer
     private let field: gpointer
     private let rows: gpointer
-    private let suggestions: gpointer
+    /// The row under the tabs that opens another, and the quietest thing in
+    /// the window.
+    private let newRow: gpointer
+    /// The field and its list, over the page rather than in the column: this
+    /// is summoned and dismissed, and is not on screen the rest of the time.
+    private let fieldBox: gpointer
+    private let scrim: gpointer
     private let offers: gpointer
 
     private var tabs: [Tab] = []
@@ -31,15 +37,10 @@ final class Window {
         gtk_window_set_default_size(search_window(window), 1280, 820)
         gtk_window_set_title(search_window(window), "Search")
 
-        // The column: the field at the top, the tabs under it.
+        // The column: the tabs, and nothing else. The Mac has no field here
+        // and no toolbar — what the column holds is what is open.
         let column = p(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0))!
         gtk_widget_add_css_class(search_widget(column), "column")
-
-        field = p(gtk_entry_new())!
-        gtk_widget_add_css_class(search_widget(field), "field")
-        gtk_entry_set_placeholder_text(search_entry(field), "Search or enter address")
-        gtk_entry_set_has_frame(search_entry(field), 0)
-        gtk_box_append(search_box(column), search_widget(field))
 
         rows = p(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0))!
         let scroller = p(gtk_scrolled_window_new())!
@@ -48,28 +49,66 @@ final class Window {
         gtk_widget_set_vexpand(search_widget(scroller), 1)
         gtk_box_append(search_box(column), search_widget(scroller))
 
+        // The last row: New tab, kept under the tabs as they come and go.
+        newRow = p(gtk_button_new())!
+        gtk_widget_add_css_class(search_widget(newRow), "tab")
+        gtk_widget_add_css_class(search_widget(newRow), "new-tab")
+        let newLine = p(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8))!
+        let plus = p(gtk_label_new("+"))!
+        gtk_widget_set_size_request(search_widget(plus), 16, -1)
+        let newName = p(gtk_label_new("New tab"))!
+        gtk_label_set_xalign(search_label(newName), 0)
+        gtk_widget_set_hexpand(search_widget(newName), 1)
+        gtk_box_append(search_box(newLine), search_widget(plus))
+        gtk_box_append(search_box(newLine), search_widget(newName))
+        gtk_button_set_child(search_button(newRow), search_widget(newLine))
+        gtk_box_append(search_box(rows), search_widget(newRow))
+
         // The pages. One at a time, and a page that has never been chosen
         // isn't in here at all.
         stack = p(gtk_stack_new())!
         gtk_widget_set_hexpand(search_widget(stack), 1)
         gtk_widget_set_vexpand(search_widget(stack), 1)
 
+        // The page, dimmed, under the field while the field is up.
+        scrim = p(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0))!
+        gtk_widget_add_css_class(search_widget(scrim), "scrim")
+        gtk_widget_set_visible(search_widget(scrim), 0)
+
+        // The field, centred over the page and lifted a little above the
+        // middle — dead centre reads as low (Omnibox.swift).
+        field = p(gtk_entry_new())!
+        gtk_widget_add_css_class(search_widget(field), "field")
+        gtk_entry_set_placeholder_text(search_entry(field), "Search or enter address")
+        gtk_entry_set_has_frame(search_entry(field), 0)
+        gtk_widget_set_size_request(search_widget(field), CInt(Theme.fieldWidth), -1)
+
+        offers = p(gtk_list_box_new())!
+        gtk_widget_add_css_class(search_widget(offers), "suggestions")
+        gtk_list_box_set_selection_mode(search_list_box(offers), GTK_SELECTION_NONE)
+        gtk_widget_set_size_request(search_widget(offers), CInt(Theme.fieldWidth), -1)
+        gtk_widget_set_visible(search_widget(offers), 0)
+
+        fieldBox = p(gtk_box_new(GTK_ORIENTATION_VERTICAL, 8))!
+        gtk_box_append(search_box(fieldBox), search_widget(field))
+        gtk_box_append(search_box(fieldBox), search_widget(offers))
+        gtk_widget_set_halign(search_widget(fieldBox), GTK_ALIGN_CENTER)
+        gtk_widget_set_valign(search_widget(fieldBox), GTK_ALIGN_CENTER)
+        gtk_widget_set_margin_bottom(search_widget(fieldBox), 60)
+        gtk_widget_set_visible(search_widget(fieldBox), 0)
+
+        let over = p(gtk_overlay_new())!
+        gtk_overlay_set_child(search_overlay(over), search_widget(stack))
+        gtk_overlay_add_overlay(search_overlay(over), search_widget(scrim))
+        gtk_overlay_add_overlay(search_overlay(over), search_widget(fieldBox))
+
         paned = p(gtk_paned_new(GTK_ORIENTATION_HORIZONTAL))!
         gtk_paned_set_start_child(search_paned(paned), search_widget(column))
-        gtk_paned_set_end_child(search_paned(paned), search_widget(stack))
+        gtk_paned_set_end_child(search_paned(paned), search_widget(over))
         gtk_paned_set_resize_start_child(search_paned(paned), 0)
         gtk_paned_set_shrink_start_child(search_paned(paned), 0)
         gtk_paned_set_position(search_paned(paned), CInt(Prefs.shared.columnWidth))
         gtk_window_set_child(search_window(window), search_widget(paned))
-
-        // What the field offers while you type, under the field itself.
-        offers = p(gtk_list_box_new())!
-        gtk_widget_add_css_class(search_widget(offers), "suggestions")
-        suggestions = p(gtk_popover_new())!
-        gtk_popover_set_child(search_popover(suggestions), search_widget(offers))
-        gtk_popover_set_autohide(search_popover(suggestions), 0)
-        gtk_popover_set_has_arrow(search_popover(suggestions), 0)
-        gtk_widget_set_parent(search_widget(suggestions), search_widget(field))
 
         listen()
         restore()
@@ -90,8 +129,13 @@ final class Window {
             if tabs.firstIndex(where: { $0 === tab }) == chosen { settleField() }
             save()
         }
+        // After the tab before it, which leaves New tab the last row without
+        // taking New tab out of the column and putting it back.
+        let after = tabs.last?.row
         tabs.append(tab)
-        gtk_box_append(search_box(rows), search_widget(tab.row))
+        gtk_box_insert_child_after(
+            search_box(rows), search_widget(tab.row), after.map { search_widget($0) }
+        )
         if choosing { choose(tabs.count - 1) }
         save()
         return tab
@@ -117,8 +161,9 @@ final class Window {
             gtk_stack_add_named(search_stack(stack), search_widget(page.view), name)
         }
         gtk_stack_set_visible_child_name(search_stack(stack), name)
-        settleField()
-        hideOffers()
+        // An empty tab is a field and nothing else: there is nowhere else to
+        // type, and nothing behind it to dim.
+        if tab.url == nil { showField() } else { hideField() }
     }
 
     func close(_ index: Int) {
@@ -151,8 +196,7 @@ final class Window {
     /// Return in the field. An address goes there; anything else is a search.
     private func commit() {
         guard let typed = borrowing(gtk_editable_get_text(search_editable(field))), !typed.isEmpty else { return }
-        typing = false
-        hideOffers()
+        hideField()
 
         // Picked from the rows below, if one is picked; otherwise what was
         // typed, read as an address and then as words.
@@ -185,7 +229,7 @@ final class Window {
     /// The field, caught up with the page it belongs to — unless it is being
     /// typed in, in which case it is left alone.
     private func settleField() {
-        guard !typing else { return }
+        guard !typing, fieldShowing else { return }
         let text = page?.url.map(Address.editable) ?? ""
         gtk_editable_set_text(search_editable(field), text)
     }
@@ -217,12 +261,38 @@ final class Window {
             }
             gtk_list_box_append(search_list_box(offers), search_widget(line))
         }
-        if shown.isEmpty { hideOffers() } else { gtk_popover_popup(search_popover(suggestions)) }
+        gtk_widget_set_visible(search_widget(offers), shown.isEmpty ? 0 : 1)
     }
 
     private func hideOffers() {
-        gtk_popover_popdown(search_popover(suggestions))
+        gtk_widget_set_visible(search_widget(offers), 0)
     }
+
+    // MARK: Summoning the field
+
+    /// The field, over the page, with what is there already selected — ⌘L on
+    /// the Mac. It is the only way to type an address: there is no field
+    /// standing in the column waiting to be typed in.
+    func showField() {
+        gtk_widget_set_visible(search_widget(scrim), 1)
+        gtk_widget_set_visible(search_widget(fieldBox), 1)
+        typing = true
+        gtk_editable_set_text(search_editable(field), page?.url.map(Address.editable) ?? "")
+        gtk_widget_grab_focus(search_widget(field))
+        gtk_editable_select_region(search_editable(field), 0, -1)
+    }
+
+    /// Dismissed, and the page has the keys again.
+    func hideField() {
+        guard gtk_widget_get_visible(search_widget(fieldBox)) != 0 else { return }
+        typing = false
+        hideOffers()
+        gtk_widget_set_visible(search_widget(fieldBox), 0)
+        gtk_widget_set_visible(search_widget(scrim), 0)
+        if let page { gtk_widget_grab_focus(search_widget(page.view)) }
+    }
+
+    var fieldShowing: Bool { gtk_widget_get_visible(search_widget(fieldBox)) != 0 }
 
     // MARK: What the frame listens to
 
@@ -239,22 +309,27 @@ final class Window {
             window.offer(borrowing(gtk_editable_get_text(search_editable(entry))) ?? "")
         } as Plain, box)
 
-        // Typing starts when the field takes the keyboard and ends when it
-        // gives it back, so a page that loads meanwhile doesn't take over
-        // what is half-typed.
-        let focus = gtk_event_controller_focus_new()
-        on(p(focus), "enter", { _, data in
-            guard let window = Held<Window>.unbox(data) else { return }
-            window.typing = true
-            gtk_editable_select_region(search_editable(window.field), 0, -1)
+        // New tab, the last row of the column.
+        on(newRow, "clicked", { _, data in
+            Held<Window>.unbox(data)?.newTab()
         } as Plain, box)
-        on(p(focus), "leave", { _, data in
-            guard let window = Held<Window>.unbox(data) else { return }
-            window.typing = false
-            window.hideOffers()
-            window.settleField()
-        } as Plain, box)
-        gtk_widget_add_controller(search_widget(field), search_controller(p(focus)))
+
+        // The dimmed page: a click on it puts the field away, as clicking
+        // past Spotlight does.
+        let tap = gtk_gesture_click_new()
+        on(p(tap), "released", { _, _, _, _, data in
+            Held<Window>.unbox(data)?.hideField()
+        } as Released, box)
+        gtk_widget_add_controller(search_widget(scrim), search_controller(p(tap)))
+
+        // Escape puts it away without going anywhere.
+        let leaving = gtk_event_controller_key_new()
+        on(p(leaving), "key-pressed", { _, keyval, _, _, data in
+            guard keyval == UInt32(GDK_KEY_Escape), let window = Held<Window>.unbox(data) else { return 0 }
+            window.hideField()
+            return 1
+        } as Keyed, box)
+        gtk_widget_add_controller(search_widget(field), search_controller(p(leaving)))
 
         let keys = gtk_event_controller_key_new()
         on(p(keys), "key-pressed", { _, keyval, _, state, data in
@@ -281,12 +356,11 @@ final class Window {
     // MARK: Keys act on these
 
     func focusField() {
-        gtk_widget_grab_focus(search_widget(field))
+        if fieldShowing { hideField() } else { showField() }
     }
 
     func newTab() {
         open(nil)
-        focusField()
     }
 
     func closeTab() { close(chosen) }
@@ -333,7 +407,9 @@ final class Window {
             let url = URL(string: entry.url)
             open(url, title: entry.title, choosing: false)
         }
-        if tabs.isEmpty { open(nil); focusField(); return }
+        // An empty tab brings the field up by itself (choose), so nothing
+        // else asks for it here: asking twice put it away again.
+        if tabs.isEmpty { open(nil); return }
         choose(shape.tabs.indices.contains(shape.active) ? shape.active : 0)
     }
 
