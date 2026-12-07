@@ -234,6 +234,36 @@ enum Theme {
         .download label { font-size: \(Measure.title)px; font-weight: 400; }
         .download .address { color: \(p.muted); font-size: 11px; }
 
+        /* The pages kept, in a row above the page: 30 tall with one
+           hairline under it, each item a 22-tall pill that is nothing until
+           the pointer is on it (BookmarksBar.swift). */
+        .bar {
+            background: \(p.ground);
+            border-bottom: 1px solid \(p.hairline);
+            padding: 4px 10px;
+            min-height: 30px;
+        }
+        .bar-item {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            border-radius: 6px;
+            padding: 0 8px;
+            min-height: 22px;
+            color: \(p.ink);
+        }
+        .bar-item:hover { background: rgba(\(ink), \(hover)); }
+        .bar-item label { font-size: 12px; font-weight: 400; }
+        .bar-mark {
+            min-width: 13px;
+            min-height: 13px;
+            border-radius: 3px;
+            background: rgba(\(ink), \(markTile));
+            color: \(p.muted);
+            font-size: 8px;
+            font-weight: 500;
+        }
+
         /* A question with something to type in it: the page's prompt, and
            the name and password a site asks for. The stock dialog has no
            line to type in, so this one is drawn as the rest of the browser

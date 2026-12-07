@@ -75,8 +75,14 @@ enum Keys {
         case (UInt32(GDK_KEY_0), _):
             window.zoom(0); return true
 
-        // The blocker, off on this site and on again, for when something breaks.
+        // Keep this page, and show the pages kept: ⌘D and ⇧⌘B there.
+        case (UInt32(GDK_KEY_d), false), (UInt32(GDK_KEY_D), false):
+            window.keepPage(); return true
         case (UInt32(GDK_KEY_B), true), (UInt32(GDK_KEY_b), true):
+            window.toggleKept(); return true
+
+        // The blocker, off on this site and on again, for when something breaks.
+        case (UInt32(GDK_KEY_E), true), (UInt32(GDK_KEY_e), true):
             window.toggleShield(); return true
 
         default: break

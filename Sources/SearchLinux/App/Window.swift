@@ -40,6 +40,11 @@ final class Window {
     private var pinned: [gpointer: UUID] = [:]
     private var menuNames: [gpointer] = []
     private var menuList: gpointer?
+    /// The row of kept pages above the page.
+    private let kept: gpointer
+    /// Which bookmark each button on the bar stands for.
+    private var keptAt: [gpointer: Int] = [:]
+
     /// The column, which the menu hangs off.
     private let column: gpointer
 
@@ -125,6 +130,12 @@ final class Window {
         gtk_widget_set_margin_bottom(search_widget(fieldBox), 60)
         gtk_widget_set_visible(search_widget(fieldBox), 0)
 
+        // The pages kept, in a row above the page: the Mac's bar, 30 tall
+        // with one hairline under it (BookmarksBar.swift).
+        kept = p(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2))!
+        gtk_widget_add_css_class(search_widget(kept), "bar")
+        gtk_widget_set_visible(search_widget(kept), 0)
+
         let over = p(gtk_overlay_new())!
         gtk_overlay_set_child(search_overlay(over), search_widget(stack))
         gtk_overlay_add_overlay(search_overlay(over), search_widget(finding.bar))
@@ -132,9 +143,14 @@ final class Window {
         gtk_overlay_add_overlay(search_overlay(over), search_widget(scrim))
         gtk_overlay_add_overlay(search_overlay(over), search_widget(fieldBox))
 
+        let side = p(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0))!
+        gtk_box_append(search_box(side), search_widget(kept))
+        gtk_widget_set_vexpand(search_widget(over), 1)
+        gtk_box_append(search_box(side), search_widget(over))
+
         paned = p(gtk_paned_new(GTK_ORIENTATION_HORIZONTAL))!
         gtk_paned_set_start_child(search_paned(paned), search_widget(column))
-        gtk_paned_set_end_child(search_paned(paned), search_widget(over))
+        gtk_paned_set_end_child(search_paned(paned), search_widget(side))
         gtk_paned_set_resize_start_child(search_paned(paned), 0)
         gtk_paned_set_shrink_start_child(search_paned(paned), 0)
         gtk_paned_set_position(search_paned(paned), CInt(Prefs.shared.columnWidth))
@@ -152,6 +168,8 @@ final class Window {
 
         listen()
         buildMenu(into: items)
+        settleKept()
+        Bookmarks.shared.changed = { [weak self] in self?.settleKept() }
         settlePins()
         Pins.shared.changed = { [weak self] in self?.settlePins() }
         restore()
@@ -399,6 +417,89 @@ final class Window {
         gtk_widget_set_visible(search_widget(tab.row), 1)
         settlePins()
         save()
+    }
+
+    // MARK: The pages kept
+
+    /// The bar, drawn from bookmarks.json. A handful of items; drawn whole.
+    private func settleKept() {
+        while let child = gtk_widget_get_first_child(search_widget(kept)) {
+            gtk_box_remove(search_box(kept), child)
+        }
+        keptAt.removeAll()
+        let pages = Bookmarks.shared.bar
+        gtk_widget_set_visible(search_widget(kept), Prefs.shared.bookmarksBar && !pages.isEmpty ? 1 : 0)
+        for (place, node) in pages.enumerated() {
+            let item = p(gtk_button_new())!
+            gtk_widget_add_css_class(search_widget(item), "bar-item")
+            let line = p(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6))!
+
+            // Its own icon where WebKit has been to the site, the first
+            // letter until then — the mark a row wears, one size smaller.
+            let mark = p(gtk_stack_new())!
+            let letter = p(gtk_label_new(String((node.host ?? "•").prefix(1)).uppercased()))!
+            gtk_widget_add_css_class(search_widget(letter), "bar-mark")
+            let icon = p(gtk_image_new())!
+            gtk_image_set_pixel_size(search_image(icon), 13)
+            gtk_stack_add_named(search_stack(mark), search_widget(letter), "letter")
+            gtk_stack_add_named(search_stack(mark), search_widget(icon), "icon")
+            gtk_box_append(search_box(line), search_widget(mark))
+            if let address = node.address {
+                Favicons.icon(for: address) { texture in
+                    guard let texture else { return }
+                    gtk_image_set_from_paintable(search_image(icon), search_paintable(texture))
+                    gtk_stack_set_visible_child_name(search_stack(mark), "icon")
+                }
+            }
+
+            let name = p(gtk_label_new(node.label))!
+            gtk_label_set_ellipsize(search_label(name), PANGO_ELLIPSIZE_END)
+            gtk_label_set_max_width_chars(search_label(name), 22)
+            gtk_box_append(search_box(line), search_widget(name))
+            gtk_button_set_child(search_button(item), search_widget(line))
+            gtk_widget_set_tooltip_text(search_widget(item), node.url ?? node.title)
+
+            keptAt[item] = place
+            on(item, "clicked", { item, data in
+                guard let window = Held<Window>.unbox(data), let item,
+                      let place = window.keptAt[item],
+                      let url = Bookmarks.shared.bar[place].address else { return }
+                window.go(to: url)
+            } as Plain, Held<Window>.box(self))
+
+            // The middle button opens it beside this page, as it does on a
+            // link and on the Mac's bar.
+            let middle = gtk_gesture_click_new()
+            gtk_gesture_single_set_button(search_gesture_single(p(middle)), 2)
+            on(p(middle), "pressed", { gesture, _, _, _, data in
+                guard let window = Held<Window>.unbox(data), let gesture,
+                      let item = p(gtk_event_controller_get_widget(search_controller(gesture))),
+                      let place = window.keptAt[item],
+                      let url = Bookmarks.shared.bar[place].address else { return }
+                window.open(url, title: Bookmarks.shared.bar[place].label, choosing: false)
+            } as Released, Held<Window>.box(self))
+            gtk_widget_add_controller(search_widget(item), search_controller(p(middle)))
+
+            gtk_box_append(search_box(kept), search_widget(item))
+        }
+    }
+
+    /// Keep this page, or put it back: the one key does both, as ⌘D does.
+    func keepPage() {
+        guard tabs.indices.contains(chosen), let url = tabs[chosen].url else { return }
+        Bookmarks.shared.keep(url, title: tabs[chosen].title)
+        // Kept on a bar nobody has asked for would be kept out of sight: the
+        // first one shows it, as every browser does.
+        if !Prefs.shared.bookmarksBar && Bookmarks.shared.has(url) {
+            Prefs.shared.bookmarksBar = true
+        }
+        settleKept()
+    }
+
+    /// The bar, shown or hidden.
+    func toggleKept() {
+        Prefs.shared.bookmarksBar.toggle()
+        settleKept()
     }
 
     // MARK: The menu on a row

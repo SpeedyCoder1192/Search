@@ -11,6 +11,10 @@ import Foundation
 // run must not sign the real browser out.
 
 final class World {
+    /// The one world. What draws a site without having its page open — the
+    /// bookmarks bar — reads the icons kept in it (Favicons.swift).
+    private(set) static var current: World?
+
     private let session: gpointer
     private let settings: gpointer
 
@@ -39,13 +43,19 @@ final class World {
             Downloads.shared.started(download)
         } as WithArgument, nil)
 
+        icons = p(webkit_website_data_manager_get_favicon_database(data))!
+
         settings = p(webkit_settings_new())!
         webkit_settings_set_enable_developer_extras(search_settings(settings), 1)
         webkit_settings_set_enable_back_forward_navigation_gestures(search_settings(settings), 1)
         webkit_settings_set_media_playback_requires_user_gesture(search_settings(settings), 1)
         webkit_settings_set_enable_smooth_scrolling(search_settings(settings), 1)
         Theme.pages(settings)
+        World.current = self
     }
+
+    /// The site icons WebKit has kept, by page address.
+    let icons: gpointer
 
     /// A page, with the blocker already in front of it: WebKitGTK wants the
     /// content manager at the moment the view is made, so a filter added

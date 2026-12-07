@@ -144,6 +144,13 @@ final class Prefs {
         set { set("shieldOff", newValue.sorted()) }
     }
 
+    /// Settings › Appearance › Show the bookmarks bar: the row of kept
+    /// pages above the page itself. Off until it is asked for, as on the Mac.
+    var bookmarksBar: Bool {
+        get { values["bookmarksBar"] as? Bool ?? false }
+        set { set("bookmarksBar", newValue) }
+    }
+
     /// Whether the welcome screen has been shown. Nothing is ever shown twice.
     var welcomed: Bool {
         get { values["welcomed"] as? Bool ?? false }
