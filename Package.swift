@@ -1,6 +1,48 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
+#if os(Linux)
+
+// Search on Linux. The same browser, the same engine — WebKit, as WebKitGTK
+// serves it here — and as much of the same source as compiles on both: the
+// files under Sources/SearchLinux/Core are the Mac's own, linked in rather
+// than copied, so a change upstream is a change here (see LINUX.md).
+//
+// Declared on its own: `swift build` on Linux should build the browser, not
+// try and fail at a SwiftUI target, and a Mac build should not know this
+// branch exists.
+let package = Package(
+    name: "Search",
+    products: [
+        .executable(name: "search", targets: ["SearchLinux"]),
+    ],
+    targets: [
+        // GTK 4 and WebKitGTK 6.0, as they are. No wrapper package: the
+        // whole point of this app is staying small.
+        //
+        // One pkg-config module names both: webkitgtk-6.0 requires gtk4, so
+        // its flags carry GTK's own, and a system missing either is told
+        // which package to install rather than shown a header error.
+        .systemLibrary(
+            name: "CWebKitGTK",
+            path: "Sources/CWebKitGTK",
+            pkgConfig: "webkitgtk-6.0",
+            providers: [
+                .apt(["libwebkitgtk-6.0-dev"]),
+                .yum(["webkitgtk6.0-devel"]),
+            ]
+        ),
+        .executableTarget(
+            name: "SearchLinux",
+            dependencies: ["CWebKitGTK"],
+            path: "Sources/SearchLinux",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+    ]
+)
+
+#else
+
 let package = Package(
     name: "Search",
     platforms: [.macOS(.v14)],
@@ -59,3 +101,5 @@ let package = Package(
         )
     ]
 )
+
+#endif
