@@ -45,8 +45,9 @@ not stay behind on the Mac.
 | Links where you ask | middle-click or `Ctrl`-click opens one in a tab beside this one |
 | Last session, back | `session.json`, the Mac's file |
 
-What is not here yet is most of the rest: spaces, split view, bookmarks
-panels, passwords, sync, picture-in-picture. Extensions are not a matter of
+What is not here yet is most of the rest: spaces, split view, tab groups,
+the settings and history pages, sleeping tabs, the site card, passwords,
+sync, picture-in-picture. Extensions are not a matter of
 porting: WebKitGTK has no WebExtensions API at all, so Chrome extensions would
 mean writing the runtime the Mac gets from WebKit. The
 [roadmap](ROADMAP.md) is the Mac's; this page is the Linux one.
