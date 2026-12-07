@@ -118,4 +118,41 @@ static inline gboolean search_has_property(gpointer object, const char *name) {
     return g_object_class_find_property(G_OBJECT_GET_CLASS(G_OBJECT(object)), name) != NULL;
 }
 
+
+// What a page asks for, and the desktop's own way of asking it back.
+static inline WebKitScriptDialog *search_script_dialog(gpointer p) { return (WebKitScriptDialog *)p; }
+static inline WebKitFileChooserRequest *search_file_request(gpointer p) { return WEBKIT_FILE_CHOOSER_REQUEST(p); }
+static inline WebKitAuthenticationRequest *search_auth_request(gpointer p) { return WEBKIT_AUTHENTICATION_REQUEST(p); }
+static inline WebKitPermissionRequest *search_permission(gpointer p) { return WEBKIT_PERMISSION_REQUEST(p); }
+static inline GtkAlertDialog *search_alert(gpointer p) { return GTK_ALERT_DIALOG(p); }
+static inline GtkFileDialog *search_file_dialog(gpointer p) { return GTK_FILE_DIALOG(p); }
+static inline GAsyncResult *search_async(gpointer p) { return G_ASYNC_RESULT(p); }
+static inline GFile *search_gfile(gpointer p) { return G_FILE(p); }
+static inline GListModel *search_list_model(gpointer p) { return G_LIST_MODEL(p); }
+
+// gtk_alert_dialog_new takes a format string and its arguments: variadic C,
+// which Swift cannot call. The message is never a format here.
+static inline GtkAlertDialog *search_alert_new(const char *message) {
+    return gtk_alert_dialog_new("%s", message);
+}
+
+// Which permission a page is asking for. Each kind is its own type, and the
+// test for it is a macro.
+static inline int search_permission_kind(gpointer p) {
+    if (WEBKIT_IS_GEOLOCATION_PERMISSION_REQUEST(p)) return 1;
+    if (WEBKIT_IS_NOTIFICATION_PERMISSION_REQUEST(p)) return 2;
+    if (WEBKIT_IS_USER_MEDIA_PERMISSION_REQUEST(p)) {
+        WebKitUserMediaPermissionRequest *media = WEBKIT_USER_MEDIA_PERMISSION_REQUEST(p);
+        gboolean audio = webkit_user_media_permission_is_for_audio_device(media);
+        gboolean video = webkit_user_media_permission_is_for_video_device(media);
+        if (audio && video) return 5;
+        return video ? 4 : 3;
+    }
+    if (WEBKIT_IS_CLIPBOARD_PERMISSION_REQUEST(p)) return 6;
+    if (WEBKIT_IS_POINTER_LOCK_PERMISSION_REQUEST(p)) return 7;
+    if (WEBKIT_IS_WEBSITE_DATA_ACCESS_PERMISSION_REQUEST(p)) return 8;
+    if (WEBKIT_IS_MEDIA_KEY_SYSTEM_PERMISSION_REQUEST(p)) return 9;
+    return 0;
+}
+
 #endif

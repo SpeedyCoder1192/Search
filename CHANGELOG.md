@@ -13,6 +13,7 @@ in [ROADMAP.md](ROADMAP.md).
 
 ### Added
 
+- Search on Linux, the questions a page is allowed to ask: alert, confirm and prompt, a file input, a site that wants a name and password, and a page that wants the camera, the microphone, notifications or where you are. Without them WebKit answers for the page — confirm() is always false, so "leave without saving?" left — and a file input did nothing at all. Full screen hides the column while a video has the screen.
 - Search on Linux, drawn against the Mac's own picture: a row's title is the quiet grey until its page is the one in front, a site's icon stands in its row once WebKit has fetched one, the pinned squares are the size and grey the Mac draws them at rather than stretched across the column, and the tiles behind a letter are the shade Greys.tile gives, not half again as dark.
 - Search on Linux, third wave: pins — the squares across the top of the column, kept in the Mac's `pins.json` with its buckets preserved — and a tab's own menu on right-click or the Menu key (Pin Tab, Duplicate, Copy Address, Close Tab). A pinned tab shows as its square rather than a row, and a tab whose pin is gone is a plain tab again.
 - Search on Linux, second wave: Find on Page (`Ctrl-F`, with the count, match case and whole words, `Ctrl-G` to step), downloads to the desktop's download folder with a panel in the page's corner, middle-click and `Ctrl`-click to open a link in a tab beside this one, and the window named after the page rather than after the browser. See [LINUX.md](LINUX.md).

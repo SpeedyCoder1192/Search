@@ -38,6 +38,13 @@ typealias Keyed = @convention(c) (gpointer?, UInt32, UInt32, UInt32, gpointer?) 
 /// asked where to go.
 typealias Deciding2 = @convention(c) (gpointer?, UnsafePointer<CChar>?, gpointer?) -> gboolean
 
+/// A page asking something of the browser: the view, what it is asking with,
+/// and yes or no — yes meaning the browser has taken it on.
+typealias Asking = @convention(c) (gpointer?, gpointer?, gpointer?) -> gboolean
+
+/// A page asking for nothing but an answer: full screen, and leaving it.
+typealias Answering = @convention(c) (gpointer?, gpointer?) -> gboolean
+
 /// A click: the gesture, how many presses, and where, in the widget.
 typealias Released = @convention(c) (gpointer?, CInt, Double, Double, gpointer?) -> Void
 
@@ -66,6 +73,14 @@ func on(_ instance: gpointer?, _ signal: String, _ handler: Keyed, _ data: gpoin
 }
 
 func on(_ instance: gpointer?, _ signal: String, _ handler: Released, _ data: gpointer? = nil) {
+    search_signal_connect(instance, signal, unsafeBitCast(handler, to: GCallback.self), data)
+}
+
+func on(_ instance: gpointer?, _ signal: String, _ handler: Asking, _ data: gpointer? = nil) {
+    search_signal_connect(instance, signal, unsafeBitCast(handler, to: GCallback.self), data)
+}
+
+func on(_ instance: gpointer?, _ signal: String, _ handler: Answering, _ data: gpointer? = nil) {
     search_signal_connect(instance, signal, unsafeBitCast(handler, to: GCallback.self), data)
 }
 

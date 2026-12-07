@@ -234,6 +234,26 @@ enum Theme {
         .download label { font-size: \(Measure.title)px; font-weight: 400; }
         .download .address { color: \(p.muted); font-size: 11px; }
 
+        /* A question with something to type in it: the page's prompt, and
+           the name and password a site asks for. The stock dialog has no
+           line to type in, so this one is drawn as the rest of the browser
+           is rather than as a window of buttons. */
+        .sheet { background: \(p.ground); padding: 18px; }
+        .sheet-said { color: \(p.ink); font-size: \(Measure.title)px; }
+        .sheet .field { padding: 8px 12px; font-size: \(Measure.title)px; box-shadow: none; }
+        .sheet-button {
+            background: rgba(\(ink), \(wash));
+            border: none;
+            box-shadow: none;
+            border-radius: 8px;
+            padding: 6px 14px;
+            color: \(p.ink);
+            font-size: \(Measure.title)px;
+        }
+        .sheet-button:hover { background: rgba(\(ink), \(pinLive)); }
+        .sheet-take { background: \(p.ink); color: \(p.ground); }
+        .sheet-take:hover { background: rgba(\(ink), 0.8); }
+
         /* What it thinks you mean, hanging below the field rather than
            stacked with it, so a list that grows never moves the field. */
         .suggestions {

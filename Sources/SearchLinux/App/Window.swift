@@ -138,6 +138,8 @@ final class Window {
         gtk_paned_set_resize_start_child(search_paned(paned), 0)
         gtk_paned_set_shrink_start_child(search_paned(paned), 0)
         gtk_paned_set_position(search_paned(paned), CInt(Prefs.shared.columnWidth))
+        // The window a page's questions hang off (Ask.swift).
+        Ask.over = window
         gtk_window_set_child(search_window(window), search_widget(paned))
 
         menu = p(gtk_popover_new())!
@@ -201,6 +203,10 @@ final class Window {
         if gtk_stack_get_child_by_name(search_stack(stack), name) == nil {
             let page = tab.wake(in: world)
             page.counted = { [weak self] matches in self?.finding.heard(matches: matches) }
+            page.filling = { [weak self] whole in
+                guard let self else { return }
+                gtk_widget_set_visible(search_widget(column), whole ? 0 : 1)
+            }
             page.opens = { [weak self] url in
                 // A page asking for a window of its own becomes a tab beside
                 // this one, the way a link opened in the background does.

@@ -37,6 +37,8 @@ not stay behind on the Mac.
 | A site's own icon | the favicon in a row's mark, as WebKit fetches it; the first letter on a tile until there is one |
 | Pins | the squares across the top of the column, from `pins.json` — the Mac's file, buckets and all: a pin added here joins `shared`, and the buckets this browser has no spaces for are written back untouched |
 | A tab's own menu | right-click a row, or the Menu key: Pin Tab, Duplicate, Copy Address, Close Tab |
+| What a page asks | alert, confirm and prompt, a file input, a site asking for a name and password, and a page asking for the camera, the microphone or where you are — each drawn in the browser's own hand |
+| Full screen | a video taking the screen takes the column with it |
 | Find on Page | `Ctrl-F`, a pill in the page's corner with the count, match case and whole words |
 | Downloads | to the desktop's download folder, with a panel in the page's other corner; a click hands a finished file to the desktop |
 | Links where you ask | middle-click or `Ctrl`-click opens one in a tab beside this one |

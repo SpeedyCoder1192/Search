@@ -23,6 +23,10 @@ final class Page {
     /// Called when any of the above changes, so the tab's row and the field
     /// redraw without polling the view.
     var changed: () -> Void = {}
+    /// Full screen, taken or given back: the frame hides the column while a
+    /// page has the screen to itself.
+    var filling: (Bool) -> Void = { _ in }
+
     /// A page asking for a window of its own: a target=_blank link, or
     /// window.open. The frame decides whether that is a tab or a small window.
     var opens: (URL?) -> Page? = { _ in nil }
@@ -169,6 +173,44 @@ final class Page {
             _ = page.opens(url)
             return 1
         } as Deciding, box)
+
+        // What the page asks of the browser: alert, confirm and prompt, a
+        // file input, a site wanting a name and password, and a page asking
+        // for the camera or where you are (Ask.swift). Answering true says
+        // the browser has taken the question on; false lets WebKit answer it
+        // as though nobody were there, which is how confirm() comes out
+        // false and a file picker never opens.
+        on(view, "script-dialog", { _, dialog, _ in
+            guard let dialog else { return 0 }
+            return Ask.script(dialog) ? 1 : 0
+        } as Asking, box)
+
+        on(view, "run-file-chooser", { _, request, _ in
+            guard let request else { return 0 }
+            return Ask.files(request) ? 1 : 0
+        } as Asking, box)
+
+        on(view, "permission-request", { _, request, _ in
+            guard let request else { return 0 }
+            return Ask.permission(request) ? 1 : 0
+        } as Asking, box)
+
+        on(view, "authenticate", { _, request, _ in
+            guard let request else { return 0 }
+            return Ask.signIn(request) ? 1 : 0
+        } as Asking, box)
+
+        // A video asking for the whole screen. WebKit does the window; the
+        // column goes with it, since full screen means the page alone.
+        on(view, "enter-fullscreen", { _, data in
+            Held<Page>.unbox(data)?.filling(true)
+            return 0
+        } as Answering, box)
+
+        on(view, "leave-fullscreen", { _, data in
+            Held<Page>.unbox(data)?.filling(false)
+            return 0
+        } as Answering, box)
 
         // window.open and target=_blank: the engine asks for a view, and
         // whatever the frame hands back is where the page goes. Handing back
