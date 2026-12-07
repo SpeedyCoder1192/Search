@@ -115,5 +115,7 @@ browsers on this desktop do.
 | `Menu` or `Shift-F10` | the tab's menu, without the mouse |
 | `Ctrl-Shift-R` | reading mode |
 | `Ctrl-Shift-H` | hide something, for good |
-| `Ctrl-Shift-B` | the blocker, off on this site and on again |
+| `Ctrl-D` | keep this page, or put it back |
+| `Ctrl-Shift-B` | show the pages kept, and hide them again |
+| `Ctrl-Shift-E` | the blocker, off on this site and on again |
 | `Ctrl-+` / `Ctrl--` / `Ctrl-0` | zoom |
