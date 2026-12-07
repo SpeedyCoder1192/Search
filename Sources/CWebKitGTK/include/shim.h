@@ -1,0 +1,87 @@
+// The Linux side of the browser talks to GTK and WebKit through this one
+// header, the way the Mac side talks to AppKit and WebKit through an import.
+// Nothing is wrapped or renamed here: Swift sees the C as it is, so a call
+// in Column.swift reads the same as the GTK documentation for it.
+#ifndef SEARCH_SHIM_H
+#define SEARCH_SHIM_H
+
+#include <gtk/gtk.h>
+#include <webkit/webkit.h>
+
+// g_signal_connect is a macro, and a macro is not a symbol Swift can call.
+// This is the function it expands to, under a name Swift can see.
+static inline gulong search_signal_connect(gpointer instance,
+                                           const char *detailed_signal,
+                                           GCallback handler,
+                                           gpointer data) {
+    return g_signal_connect_data(instance, detailed_signal, handler, data, NULL, (GConnectFlags)0);
+}
+
+// Same reason: the cast macros used to walk GTK's type hierarchy.
+static inline GtkWidget *search_widget(gpointer p) { return GTK_WIDGET(p); }
+static inline GObject *search_object(gpointer p) { return G_OBJECT(p); }
+static inline GtkWindow *search_window(gpointer p) { return GTK_WINDOW(p); }
+static inline GtkBox *search_box(gpointer p) { return GTK_BOX(p); }
+static inline GtkEntry *search_entry(gpointer p) { return GTK_ENTRY(p); }
+static inline GtkEditable *search_editable(gpointer p) { return GTK_EDITABLE(p); }
+static inline GtkLabel *search_label(gpointer p) { return GTK_LABEL(p); }
+static inline GtkButton *search_button(gpointer p) { return GTK_BUTTON(p); }
+static inline GtkApplication *search_application(gpointer p) { return GTK_APPLICATION(p); }
+static inline GApplication *search_gapplication(gpointer p) { return G_APPLICATION(p); }
+static inline GtkPaned *search_paned(gpointer p) { return GTK_PANED(p); }
+static inline GtkScrolledWindow *search_scrolled(gpointer p) { return GTK_SCROLLED_WINDOW(p); }
+static inline GtkStack *search_stack(gpointer p) { return GTK_STACK(p); }
+static inline GtkRevealer *search_revealer(gpointer p) { return GTK_REVEALER(p); }
+static inline WebKitWebView *search_web_view(gpointer p) { return WEBKIT_WEB_VIEW(p); }
+static inline WebKitUserContentManager *search_content_manager(gpointer p) { return WEBKIT_USER_CONTENT_MANAGER(p); }
+static inline WebKitUserContentFilterStore *search_filter_store(gpointer p) { return WEBKIT_USER_CONTENT_FILTER_STORE(p); }
+static inline WebKitUserContentFilter *search_filter(gpointer p) { return (WebKitUserContentFilter *)p; }
+static inline WebKitSettings *search_settings(gpointer p) { return WEBKIT_SETTINGS(p); }
+static inline WebKitNetworkSession *search_session(gpointer p) { return WEBKIT_NETWORK_SESSION(p); }
+static inline WebKitWebsiteDataManager *search_data_manager(gpointer p) { return WEBKIT_WEBSITE_DATA_MANAGER(p); }
+static inline GtkEventController *search_controller(gpointer p) { return GTK_EVENT_CONTROLLER(p); }
+static inline GtkCssProvider *search_css(gpointer p) { return GTK_CSS_PROVIDER(p); }
+static inline GtkStyleProvider *search_style_provider(gpointer p) { return GTK_STYLE_PROVIDER(p); }
+static inline GtkImage *search_image(gpointer p) { return GTK_IMAGE(p); }
+static inline GtkListBox *search_list_box(gpointer p) { return GTK_LIST_BOX(p); }
+static inline GtkOverlay *search_overlay(gpointer p) { return GTK_OVERLAY(p); }
+static inline GtkPopover *search_popover(gpointer p) { return GTK_POPOVER(p); }
+
+// A page. g_object_new is variadic too, and these three properties can only
+// be given at construction: a view's network session, its content manager (so
+// the blocker is in front of the first load, not the second) and its settings
+// are not things WebKit lets you change afterwards.
+static inline GtkWidget *search_web_view_new(gpointer session, gpointer content, gpointer settings) {
+    return GTK_WIDGET(g_object_new(WEBKIT_TYPE_WEB_VIEW,
+                                   "network-session", WEBKIT_NETWORK_SESSION(session),
+                                   "user-content-manager", WEBKIT_USER_CONTENT_MANAGER(content),
+                                   "settings", WEBKIT_SETTINGS(settings),
+                                   NULL));
+}
+
+// G_APPLICATION_DEFAULT_FLAGS and the deprecated G_APPLICATION_FLAGS_NONE are
+// both 0, and Swift imports only one name per enum value — the deprecated one.
+// This is the name GTK 4 asks for.
+static inline GApplicationFlags search_default_app_flags(void) { return G_APPLICATION_DEFAULT_FLAGS; }
+
+// g_object_set takes a nil-terminated list of pairs, and Swift cannot call a C
+// function that is variadic. One property at a time, from here.
+static inline void search_set_bool(gpointer object, const char *name, gboolean value) {
+    g_object_set(G_OBJECT(object), name, value, NULL);
+}
+
+static inline void search_set_string(gpointer object, const char *name, const char *value) {
+    g_object_set(G_OBJECT(object), name, value, NULL);
+}
+
+static inline void search_set_int(gpointer object, const char *name, int value) {
+    g_object_set(G_OBJECT(object), name, value, NULL);
+}
+
+// Whether this GTK knows a property, so a newer name can be used where it
+// exists and the older one where it doesn't.
+static inline gboolean search_has_property(gpointer object, const char *name) {
+    return g_object_class_find_property(G_OBJECT_GET_CLASS(G_OBJECT(object)), name) != NULL;
+}
+
+#endif

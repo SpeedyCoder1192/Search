@@ -1,0 +1,99 @@
+# Search on Linux
+
+The same browser, on the same engine, for a desktop that isn't a Mac.
+
+WebKit is already on Linux — it is WebKitGTK, built from the same WebKit the
+Mac side gets from the system. So this is a port, not a rewrite onto some
+other engine: the pages are rendered by WebKit, the ad blocker is WebKit's own
+content blocker fed the same rules, and the files the browser keeps are the
+Mac's files, byte for byte.
+
+## Building it
+
+```
+sudo pacman -S webkitgtk-6.0 gtk4        # or your distribution's names
+swift build -c release --product search  # Swift 6
+./.build/release/search
+```
+
+`./linux.sh` does both, and `./linux.sh run` builds and starts it.
+
+What it needs: GTK 4, WebKitGTK 6.0, and a Swift 6 toolchain. No Swift
+packages — the whole point of this app is staying small, and that rule did
+not stay behind on the Mac.
+
+## What is here
+
+| | |
+|---|---|
+| Tabs down the left | one column, one field, and the page |
+| One field | an address goes there, words go to your engine; completions come from your own history and nothing is sent anywhere until you press Return |
+| Tabs that cost nothing until you click them | a restored tab has no page until it is chosen |
+| The ad blocker, before the page | WebKit's content blocker, the Mac's rules |
+| Hide anything, for good | `Ctrl-Shift-H`, click the thing; gone on that site before the next page draws |
+| Reading mode | `Ctrl-Shift-R` |
+| Light, dark, or the desktop's own | the frame and the pages follow |
+| Last session, back | `session.json`, the Mac's file |
+
+What is not here yet is most of the rest: spaces, pins, split view, bookmarks
+panels, extensions, passwords, sync, developer tools, picture-in-picture. The
+[roadmap](ROADMAP.md) is the Mac's; this page is the Linux one.
+
+## The shape of it
+
+```
+Sources/CWebKitGTK/     GTK 4 and WebKitGTK as they are — a module map and a
+                        header of the casts Swift can't see through macros
+Sources/SearchLinux/
+  Core/                 the Mac's own files, shared rather than copied:
+                        Engine, Fuzzy, Registrable are symlinks into
+                        Sources/Search, so a change there is a change here
+  Linux/                what the Mac gets from the system — where files are
+                        kept, how they are written, the settings, the glue
+  App/                  the frame: the window, the column, the field, a page
+```
+
+`Package.swift` declares the Linux product on its own (`#if os(Linux)`), so
+`swift build` on Linux builds the browser rather than failing at a SwiftUI
+target, and a Mac build does not know this branch exists.
+
+## Two files that are copies, not links
+
+A symlink shares a whole file, and two things worth sharing live inside bigger
+macOS files:
+
+- **`Linux/Disk.swift`** — `Disk` and `Backups`, lifted from
+  `Sources/Search/Store.swift` unchanged. How this browser writes a file —
+  one write at a time, newest last, the old one kept first — is not something
+  a port gets an opinion about.
+- **`App/Shield.swift`** — the blocked domains, the ad slots, the per-site
+  selectors, lifted from `Sources/Search/Shield.swift` unchanged.
+
+Change either in both or not at all.
+
+## The folder
+
+`~/.local/share/Search` — what Foundation calls the application support
+directory here. The names inside it are the Mac's exactly: `session.json`,
+`history.json`, `hidden.json`, `settings.json`. A folder copied from a Mac
+opens here, and a folder from here opens on a Mac. A run from the build
+folder, or with `SEARCH_PROBE` set, gets a folder of its own and never
+touches the one somebody is using.
+
+## Keys
+
+The Mac's, with Control where it has Command — which is what the other
+browsers on this desktop do.
+
+| | |
+|---|---|
+| `Ctrl-L` | the field |
+| `Ctrl-T` / `Ctrl-W` | new tab / close tab |
+| `Ctrl-Tab` / `Ctrl-Shift-Tab` | the next tab, the one before |
+| `Ctrl-1`…`Ctrl-9` | that tab; the ninth is the last |
+| `Ctrl-R` | reload |
+| `Alt-←` / `Alt-→` | back, forward |
+| `Ctrl-Shift-R` | reading mode |
+| `Ctrl-Shift-H` | hide something, for good |
+| `Ctrl-Shift-B` | the blocker, off on this site and on again |
+| `Ctrl-+` / `Ctrl--` / `Ctrl-0` | zoom |

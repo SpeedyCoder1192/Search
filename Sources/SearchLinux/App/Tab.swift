@@ -1,0 +1,97 @@
+import CWebKitGTK
+import Foundation
+
+// A tab: a page, and the row in the column that stands for it.
+//
+// The row is a letter or the site's own icon, and the page's name. A tab that
+// hasn't been looked at since the browser started has no page yet — its row
+// is there, and the page is made the moment it is chosen, which is why a
+// window with four hundred tabs opens as fast as one with four.
+
+final class Tab {
+    let id = UUID()
+
+    /// Where it is, whether or not it has a page yet.
+    var url: URL?
+    var title: String
+    /// Made on the first look (see Window.choose). Nil until then.
+    private(set) var page: Page?
+
+    /// The row in the column.
+    let row: gpointer
+    private let mark: gpointer
+    private let name: gpointer
+
+    /// Clicked.
+    var picked: () -> Void = {}
+    /// Anything about the page changed that the row or the field shows.
+    var changed: () -> Void = {}
+
+    init(url: URL?, title: String = "") {
+        self.url = url
+        self.title = title.isEmpty ? (url?.host ?? "New Tab") : title
+
+        row = p(gtk_button_new())!
+        gtk_widget_add_css_class(search_widget(row), "tab")
+
+        let line = p(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8))!
+        mark = p(gtk_label_new(Tab.letter(for: url)))!
+        gtk_widget_add_css_class(search_widget(mark), "mark")
+        name = p(gtk_label_new(self.title))!
+        gtk_label_set_ellipsize(search_label(name), PANGO_ELLIPSIZE_END)
+        gtk_label_set_xalign(search_label(name), 0)
+        gtk_widget_set_hexpand(search_widget(name), 1)
+        gtk_box_append(search_box(line), search_widget(mark))
+        gtk_box_append(search_box(line), search_widget(name))
+        gtk_button_set_child(search_button(row), search_widget(line))
+
+        on(row, "clicked", { _, data in
+            Held<Tab>.unbox(data)?.picked()
+        } as Plain, Held<Tab>.box(self))
+    }
+
+    /// The page, made now if this is the first look at it.
+    func wake(in world: World) -> Page {
+        if let page { return page }
+        let page = world.page()
+        page.changed = { [weak self] in self?.settle() }
+        self.page = page
+        if let url { page.go(to: url) }
+        return page
+    }
+
+    /// Whether the page is there to be shown, without making one.
+    var isAwake: Bool { page != nil }
+
+    /// The row, caught up with the page.
+    private func settle() {
+        guard let page else { return }
+        if let there = page.url { url = there }
+        if !page.title.isEmpty { title = page.title }
+        gtk_label_set_text(search_label(name), title)
+        gtk_label_set_text(search_label(mark), Tab.letter(for: url))
+        if page.loading { gtk_widget_add_css_class(search_widget(row), "loading") }
+        else { gtk_widget_remove_css_class(search_widget(row), "loading") }
+        changed()
+    }
+
+    func choose(_ chosen: Bool) {
+        if chosen { gtk_widget_add_css_class(search_widget(row), "chosen") }
+        else { gtk_widget_remove_css_class(search_widget(row), "chosen") }
+    }
+
+    /// What a tab wears when it has no icon: the first letter of the site's
+    /// own name, not of "www" and not of the scheme.
+    static func letter(for url: URL?) -> String {
+        guard let host = url?.host?.lowercased() else { return "•" }
+        let bare = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        return bare.first.map { String($0).uppercased() } ?? "•"
+    }
+
+    /// What goes in the session file for this tab.
+    var entry: Session.Entry {
+        var entry = Session.Entry(url: url?.absoluteString ?? "", title: title)
+        entry.touched = Date()
+        return entry
+    }
+}

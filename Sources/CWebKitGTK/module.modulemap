@@ -1,0 +1,4 @@
+module CWebKitGTK {
+    umbrella header "include/shim.h"
+    export *
+}
